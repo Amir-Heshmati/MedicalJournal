@@ -1,0 +1,52 @@
+using System.Data;
+using MedicalJournal.Application.Publishing;
+using MedicalJournal.Domain.Content;
+using Microsoft.EntityFrameworkCore;
+
+namespace MedicalJournal.Infrastructure.Persistence;
+
+public sealed class EditorialStore(JournalDbContext db) : IEditorialStore
+{
+    public async Task<IReadOnlyList<EditorialItem>> DraftsAsync(string user, bool editor, CancellationToken ct)
+        => await db.Publications.AsNoTracking().Where(x => editor || x.AuthorId == user)
+            .OrderByDescending(x => x.Id)
+            .Select(x => new EditorialItem(x.Id, x.Title, x.Kind, x.Status, x.AuthorId)).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<IssueItem>> OpenIssuesAsync(CancellationToken ct)
+        => await db.Issues.AsNoTracking().Where(x => x.PublishedAt == null).OrderByDescending(x => x.Number)
+            .Select(x => new IssueItem(x.Id, x.Number, x.Title, x.PublishedAt)).ToListAsync(ct);
+
+    public Task<Publication?> PublicationAsync(int id, CancellationToken ct)
+        => db.Publications.SingleOrDefaultAsync(x => x.Id == id, ct);
+
+    public Task<Issue?> IssueAsync(int id, CancellationToken ct)
+        => db.Issues.SingleOrDefaultAsync(x => x.Id == id, ct);
+
+    public async Task<IReadOnlyList<Publication>> ContentsAsync(int id, CancellationToken ct)
+        => await db.Publications.Where(x => x.IssueId == id).ToListAsync(ct);
+
+    public Task<bool> IssueNumberExistsAsync(int number, CancellationToken ct)
+        => db.Issues.AnyAsync(x => x.Number == number, ct);
+
+    public void Add(Publication publication) => db.Publications.Add(publication);
+    public void Add(Issue issue) => db.Issues.Add(issue);
+
+    public async Task SaveAsync(CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            throw new InvalidOperationException("اطلاعات تغییر کرده است. صفحه را دوباره باز کنید.", ex);
+        }
+    }
+
+    public async Task InTransactionAsync(Func<Task> work, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        await work();
+        await transaction.CommitAsync(ct);
+    }
+}

@@ -1,0 +1,30 @@
+using MedicalJournal.Domain.Content;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+
+namespace MedicalJournal.Infrastructure.Persistence;
+
+public sealed class JournalDbContext(DbContextOptions<JournalDbContext> options)
+    : IdentityDbContext<IdentityUser>(options)
+{
+    public DbSet<Publication> Publications => Set<Publication>();
+    public DbSet<Issue> Issues => Set<Issue>();
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+        var publication = builder.Entity<Publication>();
+        publication.Property(x => x.Title).HasMaxLength(180);
+        publication.Property(x => x.Summary).HasMaxLength(400);
+        publication.Property(x => x.AuthorId).HasMaxLength(450);
+        publication.Property(x => x.Version).IsRowVersion();
+        publication.HasIndex(x => new { x.Status, x.Kind, x.PublishedAt });
+        publication.HasOne<Issue>().WithMany().HasForeignKey(x => x.IssueId).OnDelete(DeleteBehavior.Restrict);
+        publication.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.AuthorId).OnDelete(DeleteBehavior.Restrict);
+        var issue = builder.Entity<Issue>();
+        issue.Property(x => x.Title).HasMaxLength(180);
+        issue.Property(x => x.Version).IsRowVersion();
+        issue.HasIndex(x => x.Number).IsUnique();
+    }
+}

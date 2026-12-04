@@ -1,0 +1,104 @@
+using MedicalJournal.Domain.Content;
+
+namespace MedicalJournal.Application.Publishing;
+
+public record PublicationItem(int Id, string Title, string Summary, PublicationKind Kind, DateTimeOffset? PublishedAt);
+public record PublicationDetail(PublicationItem Item, string Body);
+public record IssueItem(int Id, int Number, string Title, DateTimeOffset? PublishedAt);
+public record IssueDetail(IssueItem Issue, IReadOnlyList<PublicationItem> Contents);
+public record EditorialItem(int Id, string Title, PublicationKind Kind, PublicationStatus Status, string AuthorId);
+public record DraftInput(string Title, string Summary, string Body, PublicationKind Kind, int? IssueId);
+public enum EditorialAction { Submit, Approve, Publish }
+
+public interface IPublicationQueries
+{
+    Task<IReadOnlyList<PublicationItem>> BrowseAsync(PublicationKind? kind, string? search, int take, CancellationToken ct);
+    Task<PublicationDetail?> FindAsync(int id, CancellationToken ct);
+    Task<IReadOnlyList<IssueItem>> IssuesAsync(CancellationToken ct);
+    Task<IssueDetail?> IssueAsync(int id, CancellationToken ct);
+}
+
+public interface IEditorialStore
+{
+    Task<IReadOnlyList<EditorialItem>> DraftsAsync(string user, bool editor, CancellationToken ct);
+    Task<IReadOnlyList<IssueItem>> OpenIssuesAsync(CancellationToken ct);
+    Task<Publication?> PublicationAsync(int id, CancellationToken ct);
+    Task<Issue?> IssueAsync(int id, CancellationToken ct);
+    Task<IReadOnlyList<Publication>> ContentsAsync(int id, CancellationToken ct);
+    Task<bool> IssueNumberExistsAsync(int number, CancellationToken ct);
+    void Add(Publication publication);
+    void Add(Issue issue);
+    Task SaveAsync(CancellationToken ct);
+    Task InTransactionAsync(Func<Task> work, CancellationToken ct);
+}
+
+public interface IEditorialWorkflow
+{
+    Task<IReadOnlyList<EditorialItem>> DraftsAsync(string user, bool editor, CancellationToken ct);
+    Task<IReadOnlyList<IssueItem>> OpenIssuesAsync(CancellationToken ct);
+    Task CreateDraftAsync(DraftInput input, string user, CancellationToken ct);
+    Task ChangeAsync(int id, EditorialAction action, string user, bool editor, CancellationToken ct);
+    Task CreateIssueAsync(int number, string title, CancellationToken ct);
+    Task PublishIssueAsync(int id, CancellationToken ct);
+}
+
+public sealed class EditorialWorkflow(IEditorialStore store, TimeProvider clock) : IEditorialWorkflow
+{
+    public Task<IReadOnlyList<EditorialItem>> DraftsAsync(string user, bool editor, CancellationToken ct)
+        => store.DraftsAsync(user, editor, ct);
+
+    public Task<IReadOnlyList<IssueItem>> OpenIssuesAsync(CancellationToken ct) => store.OpenIssuesAsync(ct);
+
+    public Task CreateDraftAsync(DraftInput input, string user, CancellationToken ct)
+        => store.InTransactionAsync(async () =>
+        {
+            if (input.IssueId is int issueId)
+            {
+                var issue = await store.IssueAsync(issueId, ct);
+                if (issue is null || issue.PublishedAt.HasValue)
+                    throw new InvalidOperationException("شماره باز را انتخاب کنید.");
+            }
+
+            store.Add(new Publication(input.Title, input.Summary, input.Body, input.Kind, user, input.IssueId));
+            await store.SaveAsync(ct);
+        }, ct);
+
+    public async Task ChangeAsync(int id, EditorialAction action, string user, bool editor, CancellationToken ct)
+    {
+        var item = await store.PublicationAsync(id, ct) ?? throw new KeyNotFoundException();
+        switch (action)
+        {
+            case EditorialAction.Submit when item.AuthorId == user:
+                item.Submit();
+                break;
+            case EditorialAction.Approve when editor:
+                item.Approve();
+                break;
+            case EditorialAction.Publish when editor && item.Kind == PublicationKind.News:
+                item.Publish(clock.GetUtcNow());
+                break;
+            default:
+                throw new UnauthorizedAccessException();
+        }
+
+        await store.SaveAsync(ct);
+    }
+
+    public Task CreateIssueAsync(int number, string title, CancellationToken ct)
+        => store.InTransactionAsync(async () =>
+        {
+            if (await store.IssueNumberExistsAsync(number, ct))
+                throw new InvalidOperationException("این شماره قبلا ثبت شده است.");
+
+            store.Add(new Issue(number, title));
+            await store.SaveAsync(ct);
+        }, ct);
+
+    public Task PublishIssueAsync(int id, CancellationToken ct)
+        => store.InTransactionAsync(async () =>
+        {
+            var issue = await store.IssueAsync(id, ct) ?? throw new KeyNotFoundException();
+            issue.Publish(await store.ContentsAsync(id, ct), clock.GetUtcNow());
+            await store.SaveAsync(ct);
+        }, ct);
+}
