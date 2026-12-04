@@ -1,0 +1,44 @@
+@model DeskPage
+@{ ViewData["Title"] = "تحریریه"; }
+<h1>تحریریه</h1>
+@if (TempData["Notice"] is string notice) { <p class="alert alert-warning" role="status">@notice</p> }
+<div class="actions mb-4">
+    <a class="btn btn-primary" asp-action="Create">پیش‌نویس جدید</a>
+    @if (Model.IsEditor) { <a class="btn btn-outline-secondary" asp-action="CreateIssue">شماره جدید</a> }
+</div>
+<h2>محتوا</h2>
+@if (Model.Items.Count == 0) { <p>هنوز پیش‌نویسی ثبت نشده است.</p> }
+@foreach (var item in Model.Items)
+{
+    <article class="desk-row">
+        <div>
+            <strong>@item.Title</strong>
+            <div>@(item.Kind == PublicationKind.News ? "خبر" : "مطلب") · @(item.Status switch {
+                PublicationStatus.Draft => "پیش‌نویس", PublicationStatus.InReview => "در حال بازبینی",
+                PublicationStatus.Approved => "تاییدشده", _ => "منتشرشده"
+            })</div>
+        </div>
+        @if (item.Status == PublicationStatus.Draft && item.AuthorId == Model.UserId)
+        {
+            <form asp-action="Change" asp-route-id="@item.Id" method="post"><button name="transition" value="Submit" class="btn btn-outline-secondary">ارسال برای بازبینی</button></form>
+        }
+        @if (Model.IsEditor && item.Status == PublicationStatus.InReview)
+        {
+            <form asp-action="Change" asp-route-id="@item.Id" method="post"><button name="transition" value="Approve" class="btn btn-outline-secondary">تایید</button></form>
+        }
+        @if (Model.IsEditor && item.Status == PublicationStatus.Approved && item.Kind == PublicationKind.News)
+        {
+            <form asp-action="Change" asp-route-id="@item.Id" method="post"><button name="transition" value="Publish" class="btn btn-primary">انتشار خبر</button></form>
+        }
+    </article>
+}
+@if (Model.IsEditor)
+{
+    <h2 class="mt-4">شماره‌های باز</h2>
+    @foreach (var issue in Model.Issues)
+    {
+        <div class="desk-row"><span>@issue.Number · @issue.Title</span>
+            <form asp-action="PublishIssue" asp-route-id="@issue.Id" method="post"><button class="btn btn-primary">انتشار شماره</button></form>
+        </div>
+    }
+}

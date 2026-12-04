@@ -1,0 +1,8 @@
+@model MedicalJournal.Application.Publishing.PublicationDetail
+@{ ViewData["Title"] = Model.Item.Title; }
+<article class="reading">
+    <div class="section-title">@(Model.Item.Kind == MedicalJournal.Domain.Content.PublicationKind.News ? "خبر پزشکی" : "مطلب نشریه")</div>
+    <h1>@Model.Item.Title</h1>
+    <p class="deck">@Model.Item.Summary</p>
+    <div class="article-body">@Model.Body</div>
+</article>

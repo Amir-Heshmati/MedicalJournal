@@ -1,0 +1,17 @@
+@model DraftForm
+@{ ViewData["Title"] = "پیش‌نویس جدید"; }
+<h1>پیش‌نویس جدید</h1>
+<form asp-action="Create" method="post" class="editor-form">
+    <div asp-validation-summary="All"></div>
+    <label asp-for="Title">عنوان</label><input asp-for="Title" class="form-control">
+    <label asp-for="Kind">نوع محتوا</label>
+    <select asp-for="Kind" class="form-select"><option value="News">خبر پزشکی</option><option value="Article">مطلب نشریه</option></select>
+    <label asp-for="IssueId">شماره نشریه</label>
+    <select asp-for="IssueId" class="form-select">
+        <option value="">بدون شماره</option>
+        @foreach (var issue in Model.Issues) { <option value="@issue.Id">@issue.Number · @issue.Title</option> }
+    </select>
+    <label asp-for="Summary">خلاصه</label><textarea asp-for="Summary" class="form-control" rows="2"></textarea>
+    <label asp-for="Body">متن</label><textarea asp-for="Body" class="form-control" rows="10"></textarea>
+    <button class="btn btn-primary">ذخیره پیش‌نویس</button>
+</form>

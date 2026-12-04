@@ -1,0 +1,43 @@
+using System.ComponentModel.DataAnnotations;
+using MedicalJournal.Application.Publishing;
+using MedicalJournal.Domain.Content;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+
+namespace MedicalJournal.Web.Areas.Editorial.ViewModels;
+
+public sealed class DraftForm : IValidatableObject
+{
+    [Required(ErrorMessage = "عنوان را وارد کنید."), StringLength(180)]
+    public string Title { get; set; } = "";
+
+    [Required(ErrorMessage = "خلاصه را وارد کنید."), StringLength(400)]
+    public string Summary { get; set; } = "";
+
+    [Required(ErrorMessage = "متن را وارد کنید."), StringLength(40000)]
+    public string Body { get; set; } = "";
+
+    [EnumDataType(typeof(PublicationKind))]
+    public PublicationKind Kind { get; set; }
+
+    public int? IssueId { get; set; }
+
+    [BindNever]
+    public IReadOnlyList<IssueItem> Issues { get; set; } = [];
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if ((Kind == PublicationKind.Article) != IssueId.HasValue)
+            yield return new ValidationResult("برای مطلب نشریه یک شماره انتخاب کنید و برای خبر انتخاب شماره را خالی بگذارید.", [nameof(IssueId)]);
+    }
+}
+
+public sealed class IssueForm
+{
+    [Range(1, int.MaxValue)]
+    public int Number { get; set; }
+
+    [Required(ErrorMessage = "عنوان شماره را وارد کنید."), StringLength(180)]
+    public string Title { get; set; } = "";
+}
+
+public record DeskPage(IReadOnlyList<EditorialItem> Items, IReadOnlyList<IssueItem> Issues, string UserId, bool IsEditor);

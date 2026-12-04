@@ -1,0 +1,12 @@
+@model IReadOnlyList<MedicalJournal.Application.Publishing.IssueItem>
+@{ ViewData["Title"] = "آرشیو شماره‌ها"; }
+<h1>آرشیو شماره‌ها</h1>
+@if (Model.Count == 0) { <p>هنوز شماره‌ای منتشر نشده است.</p> }
+<div class="issue-grid">
+    @foreach (var issue in Model)
+    {
+        <a class="issue-cover" asp-action="Issue" asp-route-id="@issue.Id">
+            <span>نشریه پزشکی</span><strong>@issue.Title</strong><small>شماره @issue.Number</small>
+        </a>
+    }
+</div>

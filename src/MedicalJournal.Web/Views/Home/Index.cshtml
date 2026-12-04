@@ -1,8 +1,43 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
-}
-
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+@model MedicalJournal.Web.Controllers.FrontPage
+@{ ViewData["Title"] = "خانه"; }
+<div class="front-grid">
+    <section aria-labelledby="latest-news">
+        <h1 class="section-title" id="latest-news">اخبار پزشکی</h1>
+        @if (Model.News.Count > 0)
+        {
+            var lead = Model.News[0];
+            <article class="lead-story">
+                <h2><a asp-controller="Publication" asp-action="Read" asp-route-id="@lead.Id">@lead.Title</a></h2>
+                <p>@lead.Summary</p>
+            </article>
+            @foreach (var item in Model.News.Skip(1))
+            {
+                <article class="listed">
+                    <h2><a asp-controller="Publication" asp-action="Read" asp-route-id="@item.Id">@item.Title</a></h2>
+                    <p>@item.Summary</p>
+                </article>
+            }
+        }
+        else
+        {
+            <p>هنوز خبری منتشر نشده است.</p>
+        }
+        <a class="editorial-link" asp-controller="Publication" asp-action="News">آرشیو خبرها</a>
+    </section>
+    <aside aria-labelledby="latest-issue">
+        <h2 class="section-title" id="latest-issue">شماره جاری</h2>
+        @if (Model.LatestIssue is { } issue)
+        {
+            <a class="issue-cover" asp-controller="Publication" asp-action="Issue" asp-route-id="@issue.Id">
+                <span>نشریه پزشکی</span>
+                <strong>@issue.Title</strong>
+                <small>شماره @issue.Number</small>
+            </a>
+        }
+        else
+        {
+            <p>اولین شماره هنوز منتشر نشده است.</p>
+        }
+        <a class="editorial-link" asp-controller="Publication" asp-action="Issues">آرشیو شماره‌ها</a>
+    </aside>
 </div>

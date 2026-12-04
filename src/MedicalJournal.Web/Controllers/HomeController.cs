@@ -1,24 +1,17 @@
-using System.Diagnostics;
-using Microsoft.AspNetCore.Mvc;
+using MedicalJournal.Application.Publishing;
+using MedicalJournal.Domain.Content;
 using MedicalJournal.Web.Models;
+using Microsoft.AspNetCore.Mvc;
 
 namespace MedicalJournal.Web.Controllers;
 
-public class HomeController : Controller
+public sealed class HomeController(IPublicationQueries queries) : Controller
 {
-    public IActionResult Index()
-    {
-        return View();
-    }
+    public async Task<IActionResult> Index(CancellationToken ct)
+        => View(new FrontPage(await queries.BrowseAsync(PublicationKind.News, null, 8, ct),
+            (await queries.IssuesAsync(ct)).FirstOrDefault()));
 
-    public IActionResult Privacy()
-    {
-        return View();
-    }
-
-    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-    public IActionResult Error()
-    {
-        return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
-    }
+    public IActionResult Error() => Problem("خطایی در نمایش صفحه رخ داد.");
 }
+
+public record FrontPage(IReadOnlyList<PublicationItem> News, IssueItem? LatestIssue);

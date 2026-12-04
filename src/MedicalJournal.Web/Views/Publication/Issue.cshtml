@@ -1,0 +1,9 @@
+@model MedicalJournal.Application.Publishing.IssueDetail
+@{ ViewData["Title"] = Model.Issue.Title; }
+<p class="section-title">شماره @Model.Issue.Number</p>
+<h1>@Model.Issue.Title</h1>
+<h2 class="mt-4">فهرست مطالب</h2>
+@foreach (var article in Model.Contents)
+{
+    <article class="listed"><h3><a asp-action="Read" asp-route-id="@article.Id">@article.Title</a></h3><p>@article.Summary</p></article>
+}
