@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MedicalJournal.Application/MedicalJournal.Application.csproj" />
+    <Project Path="src/MedicalJournal.Domain/MedicalJournal.Domain.csproj" />
+    <Project Path="src/MedicalJournal.Infrastructure/MedicalJournal.Infrastructure.csproj" />
+    <Project Path="src/MedicalJournal.Web/MedicalJournal.Web.csproj" />
+  </Folder>
+</Solution>
