@@ -1,3 +1,4 @@
+@inject IConfiguration Configuration
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
@@ -22,13 +23,24 @@
         <div class="container header-content">
             <a class="brand" asp-area="" asp-controller="Home" asp-action="Index">
                 <img class="brand-mark" src="~/brand.png" alt="" width="48" height="48">
-                <strong>نشریه پزشکی</strong>
+                <span>
+                    <strong>نشریه پزشکی</strong>
+                    @if (Configuration.GetValue<bool>("PreviewMode"))
+                    {
+                        <small class="preview-label">نسخه نمونه</small>
+                    }
+                </span>
             </a>
             <nav class="site-nav" aria-label="منوی اصلی">
                 <a asp-area="" asp-controller="Home" asp-action="Index" aria-current="@(isHome ? "page" : null)">صفحه اول</a>
                 <a asp-area="" asp-controller="Publication" asp-action="News" aria-current="@(isNews ? "page" : null)"><img class="nav-icon" src="~/media/news.png" alt="" width="20" height="20"> اخبار پزشکی</a>
                 <a asp-area="" asp-controller="Publication" asp-action="Issues" aria-current="@(isArchive ? "page" : null)"><img class="nav-icon" src="~/media/archive.png" alt="" width="20" height="20"> آرشیو نشریه</a>
             </nav>
+            <form class="masthead-search" asp-area="" asp-controller="Publication" asp-action="News" method="get" role="search">
+                <label class="visually-hidden" for="header-query">جستجو در خبرها</label>
+                <input id="header-query" name="q" type="search" placeholder="جستجو در خبرها" maxlength="160" required>
+                <button type="submit">جستجو</button>
+            </form>
             <div class="header-account">
                 @if (User.Identity?.IsAuthenticated == true)
                 {
@@ -51,7 +63,13 @@
                 <div class="footer-identity">
                     <a class="brand" asp-area="" asp-controller="Home" asp-action="Index">
                         <img class="brand-mark" src="~/brand.png" alt="" width="48" height="48">
-                        <strong>نشریه پزشکی</strong>
+                        <span>
+                    <strong>نشریه پزشکی</strong>
+                    @if (Configuration.GetValue<bool>("PreviewMode"))
+                    {
+                        <small class="preview-label">نسخه نمونه</small>
+                    }
+                </span>
                     </a>
                     <p>خبرهای پزشکی، مطالب نشریه و آرشیو شماره‌های منتشرشده.</p>
                 </div>
