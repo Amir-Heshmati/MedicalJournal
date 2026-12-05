@@ -22,7 +22,7 @@
         <div class="container header-content">
             <a class="brand" asp-area="" asp-controller="Home" asp-action="Index">
                 <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
-                <span><strong>نشریه پزشکی</strong><small>اخبار پزشکی و شماره‌های نشریه</small></span>
+                <strong>نشریه پزشکی</strong>
             </a>
             <nav class="site-nav" aria-label="منوی اصلی">
                 <a asp-area="" asp-controller="Home" asp-action="Index" aria-current="@(isHome ? "page" : null)">صفحه اول</a>
@@ -39,7 +39,7 @@
                 }
                 else
                 {
-                    <a class="account-link" asp-area="" asp-controller="Account" asp-action="Login">ورود تحریریه <span aria-hidden="true">↖</span></a>
+                    <a class="account-link" asp-area="" asp-controller="Account" asp-action="Login">ورود تحریریه</a>
                 }
             </div>
         </div>

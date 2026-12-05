@@ -6,8 +6,15 @@
     @foreach (var issue in Model)
     {
         <a class="issue-cover" asp-action="Issue" asp-route-id="@issue.Id">
-            @if (issue.HasCover) { <img class="issue-image" src="@Url.Action("Cover", new { id = issue.Id })" alt="جلد شماره @issue.Number"> }
-            <span>نشریه پزشکی</span><strong>@issue.Title</strong><small>شماره @issue.Number</small>
+            @if (issue.HasCover)
+            {
+                <img class="issue-image" src="@Url.Action("Cover", new { id = issue.Id })" alt="">
+            }
+            else
+            {
+                <div class="issue-cover-type" aria-hidden="true"><span>نشریه پزشکی</span><strong>@issue.Title</strong><small>شماره @issue.Number</small></div>
+            }
+            <div class="issue-caption"><strong>@issue.Title</strong><span>شماره @issue.Number</span></div>
         </a>
     }
 </div>

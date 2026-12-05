@@ -19,6 +19,7 @@
                 PublicationStatus.Approved => "تاییدشده", _ => "منتشرشده"
             })</div>
         </div>
+        <div class="desk-actions">
         @if (item.Status == PublicationStatus.Draft && item.AuthorId == Model.UserId)
         {
             <a asp-action="Edit" asp-route-id="@item.Id">ویرایش پیش‌نویس</a>
@@ -27,7 +28,7 @@
         @if (Model.IsEditor && item.Status == PublicationStatus.InReview)
         {
             <form asp-action="Change" asp-route-id="@item.Id" method="post"><button name="transition" value="Approve" class="btn btn-outline-secondary">تایید</button></form>
-            <form asp-action="RequestRevision" asp-route-id="@item.Id" method="post">
+            <form asp-action="RequestRevision" asp-route-id="@item.Id" method="post" class="revision-form">
                 <label for="note-@item.Id">دلیل اصلاح</label>
                 <input class="form-control" id="note-@item.Id" name="Note" required maxlength="1000">
                 <button class="btn btn-outline-secondary">درخواست اصلاح</button>
@@ -37,6 +38,7 @@
         {
             <form asp-action="Change" asp-route-id="@item.Id" method="post"><button name="transition" value="Publish" class="btn btn-primary">انتشار خبر</button></form>
         }
+        </div>
     </article>
 }
 @if (Model.IsEditor)
