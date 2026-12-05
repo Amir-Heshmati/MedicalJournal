@@ -2,6 +2,8 @@
 @{ ViewData["Title"] = Model.Issue.Title; }
 <p class="section-title">شماره @Model.Issue.Number</p>
 <h1>@Model.Issue.Title</h1>
+@if (Model.Issue.HasCover) { <img class="issue-image issue-image-detail" src="@Url.Action("Cover", new { id = Model.Issue.Id })" alt="جلد شماره @Model.Issue.Number"> }
+@if (Model.Issue.HasPdf) { <p><a asp-action="Pdf" asp-route-id="@Model.Issue.Id">دانلود PDF شماره</a></p> }
 <h2 class="mt-4">فهرست مطالب</h2>
 @foreach (var article in Model.Contents)
 {

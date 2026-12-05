@@ -29,6 +29,7 @@
         @if (Model.LatestIssue is { } issue)
         {
             <a class="issue-cover" asp-controller="Publication" asp-action="Issue" asp-route-id="@issue.Id">
+                @if (issue.HasCover) { <img class="issue-image" src="@Url.Action("Cover", "Publication", new { id = issue.Id })" alt="جلد شماره @issue.Number"> }
                 <span>نشریه پزشکی</span>
                 <strong>@issue.Title</strong>
                 <small>شماره @issue.Number</small>

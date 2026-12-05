@@ -1,0 +1,11 @@
+@model MedicalJournal.Web.ViewModels.IssueFilesForm
+@{ ViewData["Title"] = "فایل‌های شماره"; }
+<h1>فایل‌های شماره</h1>
+<form asp-action="Files" asp-route-id="@ViewData["IssueId"]" enctype="multipart/form-data" method="post" class="editor-form">
+    <div asp-validation-summary="All"></div>
+    <label asp-for="Cover">جلد JPEG، حداکثر ۲ مگابایت</label>
+    <input asp-for="Cover" type="file" accept=".jpg,.jpeg,image/jpeg" class="form-control">
+    <label asp-for="Pdf">نسخه PDF، حداکثر ۱۰ مگابایت</label>
+    <input asp-for="Pdf" type="file" accept=".pdf,application/pdf" class="form-control">
+    <button class="btn btn-primary">ذخیره فایل‌ها</button>
+</form>

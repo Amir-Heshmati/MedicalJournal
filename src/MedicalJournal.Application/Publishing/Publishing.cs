@@ -4,9 +4,10 @@ namespace MedicalJournal.Application.Publishing;
 
 public record PublicationItem(int Id, string Title, string Summary, PublicationKind Kind, DateTimeOffset? PublishedAt);
 public record PublicationDetail(PublicationItem Item, string Body);
-public record IssueItem(int Id, int Number, string Title, DateTimeOffset? PublishedAt);
+public record IssueItem(int Id, int Number, string Title, DateTimeOffset? PublishedAt, bool HasCover, bool HasPdf);
 public record IssueDetail(IssueItem Issue, IReadOnlyList<PublicationItem> Contents);
-public record EditorialItem(int Id, string Title, PublicationKind Kind, PublicationStatus Status, string AuthorId);
+public record EditorialItem(int Id, string Title, PublicationKind Kind, PublicationStatus Status, string AuthorId, string? ReviewNote);
+public record DraftEdit(string Title, string Summary, string Body);
 public record DraftInput(string Title, string Summary, string Body, PublicationKind Kind, int? IssueId);
 public enum EditorialAction { Submit, Approve, Publish }
 
@@ -36,6 +37,10 @@ public interface IEditorialWorkflow
 {
     Task<IReadOnlyList<EditorialItem>> DraftsAsync(string user, bool editor, CancellationToken ct);
     Task<IReadOnlyList<IssueItem>> OpenIssuesAsync(CancellationToken ct);
+    Task<DraftEdit> DraftAsync(int id, string user, CancellationToken ct);
+    Task EditDraftAsync(int id, string user, DraftEdit input, CancellationToken ct);
+    Task RequestRevisionAsync(int id, string note, CancellationToken ct);
+    Task SetIssueFilesAsync(int id, byte[]? cover, byte[]? pdf, CancellationToken ct);
     Task CreateDraftAsync(DraftInput input, string user, CancellationToken ct);
     Task ChangeAsync(int id, EditorialAction action, string user, bool editor, CancellationToken ct);
     Task CreateIssueAsync(int number, string title, CancellationToken ct);
@@ -48,6 +53,42 @@ public sealed class EditorialWorkflow(IEditorialStore store, TimeProvider clock)
         => store.DraftsAsync(user, editor, ct);
 
     public Task<IReadOnlyList<IssueItem>> OpenIssuesAsync(CancellationToken ct) => store.OpenIssuesAsync(ct);
+
+    public async Task<DraftEdit> DraftAsync(int id, string user, CancellationToken ct)
+    {
+        var item = await EditableAsync(id, user, ct);
+        return new DraftEdit(item.Title, item.Summary, item.Body);
+    }
+
+    public async Task EditDraftAsync(int id, string user, DraftEdit input, CancellationToken ct)
+    {
+        var item = await EditableAsync(id, user, ct);
+        item.Edit(input.Title, input.Summary, input.Body);
+        await store.SaveAsync(ct);
+    }
+
+    public async Task RequestRevisionAsync(int id, string note, CancellationToken ct)
+    {
+        var item = await store.PublicationAsync(id, ct) ?? throw new KeyNotFoundException();
+        item.RequestRevision(note);
+        await store.SaveAsync(ct);
+    }
+
+    public async Task SetIssueFilesAsync(int id, byte[]? cover, byte[]? pdf, CancellationToken ct)
+    {
+        var issue = await store.IssueAsync(id, ct) ?? throw new KeyNotFoundException();
+        issue.SetFiles(cover, pdf);
+        await store.SaveAsync(ct);
+    }
+
+    private async Task<Publication> EditableAsync(int id, string user, CancellationToken ct)
+    {
+        var item = await store.PublicationAsync(id, ct) ?? throw new KeyNotFoundException();
+        if (item.AuthorId != user || item.Status != PublicationStatus.Draft)
+            throw new UnauthorizedAccessException();
+
+        return item;
+    }
 
     public Task CreateDraftAsync(DraftInput input, string user, CancellationToken ct)
         => store.InTransactionAsync(async () =>

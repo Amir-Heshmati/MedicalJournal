@@ -1,0 +1,10 @@
+@model EditForm
+@{ ViewData["Title"] = "ویرایش پیش‌نویس"; }
+<h1>ویرایش پیش‌نویس</h1>
+<form asp-action="Edit" asp-route-id="@ViewData["DraftId"]" method="post" class="editor-form">
+    <div asp-validation-summary="All"></div>
+    <label asp-for="Title">عنوان</label><input asp-for="Title" class="form-control">
+    <label asp-for="Summary">خلاصه</label><textarea asp-for="Summary" class="form-control" rows="2"></textarea>
+    <label asp-for="Body">متن</label><textarea asp-for="Body" class="form-control" rows="10"></textarea>
+    <button class="btn btn-primary">ذخیره تغییرات</button>
+</form>

@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace MedicalJournal.Web.Controllers;
 
-public sealed class PublicationController(IPublicationQueries queries) : Controller
+public sealed class PublicationController(IPublicationQueries queries, IIssueFileQueries files) : Controller
 {
     [HttpGet("/news")]
     public async Task<IActionResult> News(string? q, CancellationToken ct)
@@ -19,6 +19,14 @@ public sealed class PublicationController(IPublicationQueries queries) : Control
 
     [HttpGet("/issues")]
     public async Task<IActionResult> Issues(CancellationToken ct) => View(await queries.IssuesAsync(ct));
+
+    [HttpGet("/issues/{id:int}/cover")]
+    public async Task<IActionResult> Cover(int id, CancellationToken ct)
+        => await files.CoverAsync(id, ct) is { } bytes ? File(bytes, "image/jpeg") : NotFound();
+
+    [HttpGet("/issues/{id:int}/pdf")]
+    public async Task<IActionResult> Pdf(int id, CancellationToken ct)
+        => await files.PdfAsync(id, ct) is { } bytes ? File(bytes, "application/pdf", $"issue-{id}.pdf") : NotFound();
 
     [HttpGet("/issues/{id:int}")]
     public async Task<IActionResult> Issue(int id, CancellationToken ct)

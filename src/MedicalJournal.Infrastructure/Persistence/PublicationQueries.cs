@@ -27,11 +27,11 @@ public sealed class PublicationQueries(JournalDbContext db) : IPublicationQuerie
             .SingleOrDefaultAsync(ct);
 
     public async Task<IReadOnlyList<IssueItem>> IssuesAsync(CancellationToken ct)
-        => await PublishedIssues.OrderByDescending(x => x.Number).Select(x => new IssueItem(x.Id, x.Number, x.Title, x.PublishedAt)).ToListAsync(ct);
+        => await PublishedIssues.OrderByDescending(x => x.Number).Select(x => new IssueItem(x.Id, x.Number, x.Title, x.PublishedAt, x.Cover != null, x.Pdf != null)).ToListAsync(ct);
 
     public async Task<IssueDetail?> IssueAsync(int id, CancellationToken ct)
     {
-        var issue = await PublishedIssues.Where(x => x.Id == id).Select(x => new IssueItem(x.Id, x.Number, x.Title, x.PublishedAt)).SingleOrDefaultAsync(ct);
+        var issue = await PublishedIssues.Where(x => x.Id == id).Select(x => new IssueItem(x.Id, x.Number, x.Title, x.PublishedAt, x.Cover != null, x.Pdf != null)).SingleOrDefaultAsync(ct);
         if (issue is null)
             return null;
 

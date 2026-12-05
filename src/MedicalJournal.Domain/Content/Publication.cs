@@ -20,6 +20,27 @@ public sealed class Publication
         IssueId = issueId;
     }
 
+    public string? ReviewNote { get; private set; }
+
+    public void RequestRevision(string note)
+    {
+        if (string.IsNullOrWhiteSpace(note))
+            throw new InvalidOperationException("دلیل درخواست اصلاح را وارد کنید.");
+
+        Transition(PublicationStatus.InReview, PublicationStatus.Draft);
+        ReviewNote = note.Trim();
+    }
+
+    public void Edit(string title, string summary, string body)
+    {
+        if (Status != PublicationStatus.Draft)
+            throw new InvalidOperationException("فقط پیش‌نویس قابل ویرایش است.");
+
+        Title = title.Trim();
+        Summary = summary.Trim();
+        Body = body.Trim();
+    }
+
     public int Id { get; private set; }
     public string Title { get; private set; } = "";
     public string Summary { get; private set; } = "";

@@ -17,7 +17,20 @@ public sealed class Issue
     public int Number { get; private set; }
     public string Title { get; private set; } = "";
     public DateTimeOffset? PublishedAt { get; private set; }
+    public byte[]? Cover { get; private set; }
+    public byte[]? Pdf { get; private set; }
     public byte[] Version { get; private set; } = [];
+
+    public void SetFiles(byte[]? cover, byte[]? pdf)
+    {
+        if (PublishedAt.HasValue)
+            throw new InvalidOperationException("فایل شماره منتشرشده قابل تغییر نیست.");
+
+        if (cover is not null)
+            Cover = cover;
+        if (pdf is not null)
+            Pdf = pdf;
+    }
 
     public void Publish(IReadOnlyCollection<Publication> contents, DateTimeOffset now)
     {

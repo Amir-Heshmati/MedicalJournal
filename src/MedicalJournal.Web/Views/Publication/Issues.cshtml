@@ -6,6 +6,7 @@
     @foreach (var issue in Model)
     {
         <a class="issue-cover" asp-action="Issue" asp-route-id="@issue.Id">
+            @if (issue.HasCover) { <img class="issue-image" src="@Url.Action("Cover", new { id = issue.Id })" alt="جلد شماره @issue.Number"> }
             <span>نشریه پزشکی</span><strong>@issue.Title</strong><small>شماره @issue.Number</small>
         </a>
     }

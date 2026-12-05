@@ -2,13 +2,20 @@ using MedicalJournal.Application.Publishing;
 using MedicalJournal.Infrastructure.Persistence;
 using MedicalJournal.Web.Identity;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.SqlClient;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews(options => options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
-builder.Services.AddDbContext<JournalDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("Journal")));
+var port = builder.Configuration.GetValue("LocalPort", 5045);
+builder.WebHost.ConfigureKestrel(options => options.ListenLocalhost(port));
+var connection = new SqlConnectionStringBuilder(builder.Configuration.GetConnectionString("Journal"));
+var server = connection.DataSource.Split('\\', ',')[0];
+if (server is not ("localhost" or "." or "(local)" or "(localdb)" or "127.0.0.1" or "::1"))
+    throw new InvalidOperationException("SQL Server must be local.");
+
+builder.Services.AddDbContext<JournalDbContext>(options => options.UseSqlServer(connection.ConnectionString));
 builder.Services.AddIdentity<IdentityUser, IdentityRole>()
     .AddEntityFrameworkStores<JournalDbContext>();
 builder.Services.ConfigureApplicationCookie(options =>
@@ -19,6 +26,7 @@ builder.Services.ConfigureApplicationCookie(options =>
 builder.Services.AddScoped<IEditorialStore, EditorialStore>();
 builder.Services.AddScoped<IEditorialWorkflow, EditorialWorkflow>();
 builder.Services.AddScoped<IPublicationQueries, PublicationQueries>();
+builder.Services.AddScoped<IIssueFileQueries, IssueFileQueries>();
 builder.Services.AddSingleton(TimeProvider.System);
 
 var app = builder.Build();
@@ -31,10 +39,23 @@ if (args.Contains("--initialize"))
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
-    app.UseHsts();
+
 }
 
-app.UseHttpsRedirection();
+app.Use(async (context, next) =>
+{
+    if (context.Request.Host.Host is not ("localhost" or "127.0.0.1" or "[::1]" or "::1"))
+    {
+        context.Response.StatusCode = StatusCodes.Status400BadRequest;
+        return;
+    }
+
+    context.Response.Headers.ContentSecurityPolicy =
+        "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; " +
+        "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+    context.Response.Headers.XContentTypeOptions = "nosniff";
+    await next(context);
+});
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();

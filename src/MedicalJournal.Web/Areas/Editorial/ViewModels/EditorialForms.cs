@@ -40,4 +40,22 @@ public sealed class IssueForm
     public string Title { get; set; } = "";
 }
 
+public sealed class EditForm
+{
+    [Required, StringLength(180)]
+    public string Title { get; set; } = "";
+
+    [Required, StringLength(400)]
+    public string Summary { get; set; } = "";
+
+    [Required, StringLength(40000)]
+    public string Body { get; set; } = "";
+}
+
+public sealed class RevisionForm
+{
+    [Required, StringLength(1000)]
+    public string Note { get; set; } = "";
+}
+
 public record DeskPage(IReadOnlyList<EditorialItem> Items, IReadOnlyList<IssueItem> Issues, string UserId, bool IsEditor);

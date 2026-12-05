@@ -13,6 +13,7 @@
     <article class="desk-row">
         <div>
             <strong>@item.Title</strong>
+            @if (item.ReviewNote is { } note) { <p>نظر سردبیر: @note</p> }
             <div>@(item.Kind == PublicationKind.News ? "خبر" : "مطلب") · @(item.Status switch {
                 PublicationStatus.Draft => "پیش‌نویس", PublicationStatus.InReview => "در حال بازبینی",
                 PublicationStatus.Approved => "تاییدشده", _ => "منتشرشده"
@@ -20,11 +21,17 @@
         </div>
         @if (item.Status == PublicationStatus.Draft && item.AuthorId == Model.UserId)
         {
+            <a asp-action="Edit" asp-route-id="@item.Id">ویرایش پیش‌نویس</a>
             <form asp-action="Change" asp-route-id="@item.Id" method="post"><button name="transition" value="Submit" class="btn btn-outline-secondary">ارسال برای بازبینی</button></form>
         }
         @if (Model.IsEditor && item.Status == PublicationStatus.InReview)
         {
             <form asp-action="Change" asp-route-id="@item.Id" method="post"><button name="transition" value="Approve" class="btn btn-outline-secondary">تایید</button></form>
+            <form asp-action="RequestRevision" asp-route-id="@item.Id" method="post">
+                <label for="note-@item.Id">دلیل اصلاح</label>
+                <input class="form-control" id="note-@item.Id" name="Note" required maxlength="1000">
+                <button class="btn btn-outline-secondary">درخواست اصلاح</button>
+            </form>
         }
         @if (Model.IsEditor && item.Status == PublicationStatus.Approved && item.Kind == PublicationKind.News)
         {
@@ -38,6 +45,7 @@
     @foreach (var issue in Model.Issues)
     {
         <div class="desk-row"><span>@issue.Number · @issue.Title</span>
+            <a asp-action="Files" asp-route-id="@issue.Id">جلد و PDF</a>
             <form asp-action="PublishIssue" asp-route-id="@issue.Id" method="post"><button class="btn btn-primary">انتشار شماره</button></form>
         </div>
     }

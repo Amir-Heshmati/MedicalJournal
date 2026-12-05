@@ -18,6 +18,7 @@ public sealed class JournalDbContext(DbContextOptions<JournalDbContext> options)
         publication.Property(x => x.Title).HasMaxLength(180);
         publication.Property(x => x.Summary).HasMaxLength(400);
         publication.Property(x => x.AuthorId).HasMaxLength(450);
+        publication.Property(x => x.ReviewNote).HasMaxLength(1000);
         publication.Property(x => x.Version).IsRowVersion();
         publication.HasIndex(x => new { x.Status, x.Kind, x.PublishedAt });
         publication.HasOne<Issue>().WithMany().HasForeignKey(x => x.IssueId).OnDelete(DeleteBehavior.Restrict);
