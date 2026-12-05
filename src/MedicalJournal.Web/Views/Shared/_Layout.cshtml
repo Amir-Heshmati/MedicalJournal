@@ -36,7 +36,7 @@
                 <a asp-area="" asp-controller="Publication" asp-action="News" aria-current="@(isNews ? "page" : null)"><img class="nav-icon" src="~/media/news.png" alt="" width="20" height="20"> اخبار پزشکی</a>
                 <a asp-area="" asp-controller="Publication" asp-action="Issues" aria-current="@(isArchive ? "page" : null)"><img class="nav-icon" src="~/media/archive.png" alt="" width="20" height="20"> آرشیو نشریه</a>
             </nav>
-            <form class="masthead-search" asp-area="" asp-controller="Publication" asp-action="News" method="get" role="search">
+            <form class="masthead-search search-box" asp-area="" asp-controller="Publication" asp-action="News" method="get" role="search">
                 <label class="visually-hidden" for="header-query">جستجو در خبرها</label>
                 <input id="header-query" name="q" type="search" placeholder="جستجو در خبرها" maxlength="160" required>
                 <button type="submit">جستجو</button>

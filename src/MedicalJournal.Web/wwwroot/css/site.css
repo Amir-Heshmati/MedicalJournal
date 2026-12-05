@@ -116,9 +116,28 @@ button, .btn, .form-control, .form-select { min-height: 44px; }
     grid-row: 1;
     display: flex;
     min-width: 0;
+}
+.search-box {
     border: 1px solid var(--rule);
     border-radius: var(--curve);
     background: var(--surface);
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.search-box:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--brand-green);
+}
+.search-box > input:focus,
+.search-box > button:focus {
+    outline: none;
+    box-shadow: none;
+}
+.search-box > button:focus-visible {
+    text-decoration: underline;
+    text-underline-offset: .22em;
+}
+@media (forced-colors: active) {
+    .search-box:focus-within { outline: 2px solid Highlight; outline-offset: 2px; }
 }
 .masthead-search input {
     min-width: 0;
@@ -230,7 +249,9 @@ button, .btn, .form-control, .form-select { min-height: 44px; }
 .editor-form input, .editor-form textarea, .editor-form select { min-width: 0; max-width: 100%; margin-block-end: .5rem; }
 .editor-form button { justify-self: start; }
 .search-form { margin-block: 1.25rem; max-width: 28rem; }
-.search-form div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
+.search-form .search-box { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.search-form .search-box > input { border: 0; background: transparent; }
+.search-form .search-box > button { border-radius: var(--curve) 0 0 var(--curve); }
 .actions, .desk-row, .desk-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
 .desk-row { justify-content: space-between; }
 .desk-row > *, .desk-actions > * { min-width: 0; max-width: 100%; }
