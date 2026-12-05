@@ -2,11 +2,13 @@
 @{ ViewData["Title"] = "صفحه اول"; }
 <section class="front-feature" aria-labelledby="front-title">
     <div class="front-intro">
-        <h1 id="front-title">خبر و پژوهش پزشکی</h1>
+        <h1 id="front-title">خبر و پژوهش<br class="front-break"> پزشکی</h1>
         <p>خبرهای حوزه سلامت و شماره‌های نشریه پزشکی را اینجا بخوانید.</p>
         <a class="btn btn-primary" asp-controller="Publication" asp-action="News">مشاهده خبرها <span aria-hidden="true">←</span></a>
     </div>
-    <img class="feature-photo" src="~/media/medical-research.jpg" asp-append-version="true" alt="دو پژوهشگر پزشکی در حال بررسی یک نمودار در آزمایشگاه" fetchpriority="high">
+    <figure class="feature-image">
+        <img class="feature-photo" src="~/media/medical-research.jpg" asp-append-version="true" alt="دو پژوهشگر پزشکی در حال بررسی یک نمودار در آزمایشگاه" width="1536" height="1024" fetchpriority="high">
+    </figure>
 </section>
 <div class="front-grid">
     <section class="news-desk" aria-labelledby="latest-news">
@@ -63,7 +65,12 @@
         }
         else
         {
-            <div class="issue-placeholder"><p>اولین شماره هنوز منتشر نشده است.</p></div>
+            <div class="issue-placeholder">
+                <div class="issue-jacket" aria-hidden="true">
+                    <div><img src="~/brand.png" alt="" width="32" height="32"><span>نشریه<br>پزشکی</span></div>
+                </div>
+                <p>اولین شماره هنوز منتشر نشده است.</p>
+            </div>
         }
         <a class="text-link issue-archive" asp-controller="Publication" asp-action="Issues">آرشیو همه شماره‌ها <span aria-hidden="true">←</span></a>
     </aside>
