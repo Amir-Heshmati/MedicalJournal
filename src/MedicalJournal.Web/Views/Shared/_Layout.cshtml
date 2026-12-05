@@ -4,31 +4,80 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@ViewData["Title"] | نشریه پزشکی</title>
+    <link rel="icon" href="~/brand.png" asp-append-version="true">
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.rtl.min.css">
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
 </head>
 <body>
-    <a class="visually-hidden-focusable" href="#main">رفتن به محتوا</a>
-    <header class="container masthead">
-        <a class="wordmark" asp-area="" asp-controller="Home" asp-action="Index">نشریه پزشکی</a>
-        <nav aria-label="منوی اصلی">
-            <a asp-area="" asp-controller="Publication" asp-action="News">اخبار پزشکی</a>
-            <a asp-area="" asp-controller="Publication" asp-action="Issues">شماره‌های نشریه</a>
-            @if (User.Identity?.IsAuthenticated == true)
-            {
-                <a asp-area="Editorial" asp-controller="Desk" asp-action="Index">تحریریه</a>
-                <form asp-area="" asp-controller="Account" asp-action="Logout" method="post">
-                    <button class="nav-button">خروج</button>
-                </form>
-            }
-            else
-            {
-                <a asp-area="" asp-controller="Account" asp-action="Login">ورود تحریریه</a>
-            }
-        </nav>
+    @{
+        var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+        var action = ViewContext.RouteData.Values["action"]?.ToString();
+        var area = ViewContext.RouteData.Values["area"]?.ToString();
+        var isHome = controller == "Home";
+        var isNews = controller == "Publication" && action == "News";
+        var isArchive = controller == "Publication" && action is "Issue" or "Issues";
+    }
+    <a class="visually-hidden-focusable skip-link" href="#main">رفتن به محتوا</a>
+    <header class="site-header">
+        <div class="container header-content">
+            <a class="brand" asp-area="" asp-controller="Home" asp-action="Index">
+                <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span><strong>نشریه پزشکی</strong><small>اخبار پزشکی و شماره‌های نشریه</small></span>
+            </a>
+            <nav class="site-nav" aria-label="منوی اصلی">
+                <a asp-area="" asp-controller="Home" asp-action="Index" aria-current="@(isHome ? "page" : null)">صفحه اول</a>
+                <a asp-area="" asp-controller="Publication" asp-action="News" aria-current="@(isNews ? "page" : null)">اخبار پزشکی</a>
+                <a asp-area="" asp-controller="Publication" asp-action="Issues" aria-current="@(isArchive ? "page" : null)">آرشیو نشریه</a>
+            </nav>
+            <div class="header-account">
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <a class="account-link" asp-area="Editorial" asp-controller="Desk" asp-action="Index" aria-current="@(area == "Editorial" ? "page" : null)">پنل تحریریه</a>
+                    <form asp-area="" asp-controller="Account" asp-action="Logout" method="post">
+                        <button class="nav-button">خروج</button>
+                    </form>
+                }
+                else
+                {
+                    <a class="account-link" asp-area="" asp-controller="Account" asp-action="Login">ورود تحریریه <span aria-hidden="true">↖</span></a>
+                }
+            </div>
+        </div>
     </header>
     <main class="container page" id="main">@RenderBody()</main>
-    <footer class="container footer">نشریه پزشکی · اخبار و آرشیو شماره‌ها</footer>
+    <footer class="site-footer">
+        <div class="container">
+            <div class="footer-grid">
+                <div class="footer-identity">
+                    <a class="brand" asp-area="" asp-controller="Home" asp-action="Index">
+                        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+                        <strong>نشریه پزشکی</strong>
+                    </a>
+                    <p>خبرهای پزشکی، مطالب نشریه و آرشیو شماره‌های منتشرشده.</p>
+                </div>
+                <nav aria-label="بخش‌های نشریه">
+                    <strong>بخش‌های نشریه</strong>
+                    <a asp-area="" asp-controller="Publication" asp-action="News">اخبار پزشکی</a>
+                    <a asp-area="" asp-controller="Publication" asp-action="Issues">آرشیو شماره‌ها</a>
+                </nav>
+                <nav aria-label="دسترسی تحریریه">
+                    <strong>تحریریه</strong>
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <a asp-area="Editorial" asp-controller="Desk" asp-action="Index">ورود به پنل</a>
+                    }
+                    else
+                    {
+                        <a asp-area="" asp-controller="Account" asp-action="Login">ورود اعضا</a>
+                    }
+                </nav>
+            </div>
+            <div class="footer-bottom">
+                <span>© نشریه پزشکی</span>
+                <a href="#main">بازگشت به بالا <span aria-hidden="true">↑</span></a>
+            </div>
+        </div>
+    </footer>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

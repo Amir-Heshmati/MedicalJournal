@@ -1,44 +1,63 @@
 @model MedicalJournal.Web.Controllers.FrontPage
-@{ ViewData["Title"] = "خانه"; }
+@{ ViewData["Title"] = "صفحه اول"; }
 <div class="front-grid">
-    <section aria-labelledby="latest-news">
-        <h1 class="section-title" id="latest-news">اخبار پزشکی</h1>
+    <section class="news-desk" aria-labelledby="latest-news">
+        <div class="section-bar">
+            <h1 id="latest-news">اخبار پزشکی</h1>
+            <a class="text-link" asp-controller="Publication" asp-action="News">همه خبرها <span aria-hidden="true">←</span></a>
+        </div>
         @if (Model.News.Count > 0)
         {
             var lead = Model.News[0];
             <article class="lead-story">
+                @if (lead.PublishedAt is { } date)
+                {
+                    <time datetime="@date.ToString("yyyy-MM-dd")">@date.ToString("yyyy/MM/dd", System.Globalization.CultureInfo.GetCultureInfo("fa-IR"))</time>
+                }
                 <h2><a asp-controller="Publication" asp-action="Read" asp-route-id="@lead.Id">@lead.Title</a></h2>
                 <p>@lead.Summary</p>
+                <a class="lead-link" asp-controller="Publication" asp-action="Read" asp-route-id="@lead.Id">خواندن خبر <span aria-hidden="true">←</span></a>
             </article>
+            @if (Model.News.Count > 1)
+            {
+                <h2 class="news-list-title">خبرهای تازه</h2>
+            }
             @foreach (var item in Model.News.Skip(1))
             {
-                <article class="listed">
-                    <h2><a asp-controller="Publication" asp-action="Read" asp-route-id="@item.Id">@item.Title</a></h2>
-                    <p>@item.Summary</p>
+                <article class="listed news-row">
+                    <div><h3><a asp-controller="Publication" asp-action="Read" asp-route-id="@item.Id">@item.Title</a></h3><p>@item.Summary</p></div>
+                    <span aria-hidden="true">↖</span>
                 </article>
             }
         }
         else
         {
-            <p>هنوز خبری منتشر نشده است.</p>
+            <div class="lead-story lead-empty">
+                <h2>تازه‌ترین خبرها</h2>
+                <p>هنوز خبری منتشر نشده است.</p>
+            </div>
         }
-        <a class="editorial-link" asp-controller="Publication" asp-action="News">آرشیو خبرها</a>
     </section>
-    <aside aria-labelledby="latest-issue">
-        <h2 class="section-title" id="latest-issue">شماره جاری</h2>
+    <aside class="issue-sidebar" aria-labelledby="latest-issue">
+        <div class="section-bar"><h2 id="latest-issue">شماره جاری</h2></div>
         @if (Model.LatestIssue is { } issue)
         {
             <a class="issue-cover" asp-controller="Publication" asp-action="Issue" asp-route-id="@issue.Id">
-                @if (issue.HasCover) { <img class="issue-image" src="@Url.Action("Cover", "Publication", new { id = issue.Id })" alt="جلد شماره @issue.Number"> }
-                <span>نشریه پزشکی</span>
-                <strong>@issue.Title</strong>
-                <small>شماره @issue.Number</small>
+                @if (issue.HasCover)
+                {
+                    <img class="issue-image" src="@Url.Action("Cover", "Publication", new { id = issue.Id })" alt="جلد شماره @issue.Number">
+                }
+                else
+                {
+                    <div class="issue-cover-type"><span>نشریه پزشکی</span><strong>@issue.Title</strong><small>شماره @issue.Number</small></div>
+                }
+                <div class="issue-caption"><strong>@issue.Title</strong><span>مشاهده شماره ←</span></div>
             </a>
         }
         else
         {
-            <p>اولین شماره هنوز منتشر نشده است.</p>
+            <div class="issue-placeholder"><strong>آرشیو نشریه</strong><p>اولین شماره هنوز منتشر نشده است.</p></div>
         }
-        <a class="editorial-link" asp-controller="Publication" asp-action="Issues">آرشیو شماره‌ها</a>
+        <a class="text-link issue-archive" asp-controller="Publication" asp-action="Issues">آرشیو همه شماره‌ها <span aria-hidden="true">←</span></a>
     </aside>
 </div>
