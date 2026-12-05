@@ -1,6 +1,6 @@
 @model DeskPage
-@{ ViewData["Title"] = "تحریریه"; }
-<h1>تحریریه</h1>
+@{ ViewData["Title"] = "پنل تیم نشریه"; }
+<h1>پنل تیم نشریه</h1>
 @if (TempData["Notice"] is string notice) { <p class="alert alert-warning" role="status">@notice</p> }
 <div class="actions mb-4">
     <a class="btn btn-primary" asp-action="Create">پیش‌نویس جدید</a>

@@ -1,9 +1,17 @@
 @model MedicalJournal.Web.Controllers.FrontPage
 @{ ViewData["Title"] = "صفحه اول"; }
+<section class="front-feature" aria-labelledby="front-title">
+    <div class="front-intro">
+        <h1 id="front-title">خبر و پژوهش پزشکی</h1>
+        <p>خبرهای حوزه سلامت و شماره‌های نشریه پزشکی را اینجا بخوانید.</p>
+        <a class="btn btn-primary" asp-controller="Publication" asp-action="News">مشاهده خبرها <span aria-hidden="true">←</span></a>
+    </div>
+    <img class="feature-photo" src="~/media/medical-research.jpg" asp-append-version="true" alt="دو پژوهشگر پزشکی در حال بررسی یک نمودار در آزمایشگاه" fetchpriority="high">
+</section>
 <div class="front-grid">
     <section class="news-desk" aria-labelledby="latest-news">
         <div class="section-bar">
-            <h1 id="latest-news">اخبار پزشکی</h1>
+            <h2 id="latest-news"><img class="section-icon" src="~/media/news.png" alt="" width="24" height="24"> اخبار پزشکی</h2>
             <a class="text-link" asp-controller="Publication" asp-action="News">همه خبرها <span aria-hidden="true">←</span></a>
         </div>
         @if (Model.News.Count > 0)
@@ -14,13 +22,13 @@
                 {
                     <time datetime="@date.ToString("yyyy-MM-dd")">@date.ToString("yyyy/MM/dd", System.Globalization.CultureInfo.GetCultureInfo("fa-IR"))</time>
                 }
-                <h2><a asp-controller="Publication" asp-action="Read" asp-route-id="@lead.Id">@lead.Title</a></h2>
+                <h3><a asp-controller="Publication" asp-action="Read" asp-route-id="@lead.Id">@lead.Title</a></h3>
                 <p>@lead.Summary</p>
                 <a class="lead-link" asp-controller="Publication" asp-action="Read" asp-route-id="@lead.Id">خواندن خبر <span aria-hidden="true">←</span></a>
             </article>
             @if (Model.News.Count > 1)
             {
-                <h2 class="news-list-title">خبرهای تازه</h2>
+                <h3 class="news-list-title">خبرهای تازه</h3>
             }
             @foreach (var item in Model.News.Skip(1))
             {
@@ -38,7 +46,7 @@
         }
     </section>
     <aside class="issue-sidebar" aria-labelledby="latest-issue">
-        <div class="section-bar"><h2 id="latest-issue">شماره جاری</h2></div>
+        <div class="section-bar"><h2 id="latest-issue"><img class="section-icon" src="~/media/archive.png" alt="" width="24" height="24"> شماره جاری</h2></div>
         @if (Model.LatestIssue is { } issue)
         {
             <a class="issue-cover" asp-controller="Publication" asp-action="Issue" asp-route-id="@issue.Id">
