@@ -1,7 +1,7 @@
 @model DraftForm
 @{ ViewData["Title"] = "پیش‌نویس جدید"; }
 <h1>پیش‌نویس جدید</h1>
-<form asp-action="Create" method="post" class="editor-form">
+<form asp-action="Create" method="post" enctype="multipart/form-data" class="editor-form">
     <div asp-validation-summary="All"></div>
     <label asp-for="Title">عنوان</label><input asp-for="Title" class="form-control">
     <label asp-for="Kind">نوع محتوا</label>
@@ -13,5 +13,7 @@
     </select>
     <label asp-for="Summary">خلاصه</label><textarea asp-for="Summary" class="form-control" rows="2"></textarea>
     <label asp-for="Body">متن</label><textarea asp-for="Body" class="form-control" rows="10"></textarea>
+    <partial name="_NewsPhotoFields" model="Model" />
     <button class="btn btn-primary">ذخیره پیش‌نویس</button>
 </form>
+@section Scripts { <script src="~/js/news-photo.js" asp-append-version="true" defer></script> }

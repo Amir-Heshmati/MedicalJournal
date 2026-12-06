@@ -181,16 +181,9 @@ button, .btn, .form-control, .form-select { min-height: 44px; }
 .news-heading h2 { margin: 0; font-size: inherit; }
 .news-heading a { align-self: center; font-size: .78rem; }
 .headline-feed .news-heading { gap: .35rem .7rem; }
-.top-story-image { position: relative; display: block; overflow: hidden; border-radius: var(--curve); }
+.top-story-image { margin: 0; overflow: hidden; border-radius: var(--curve); }
 .top-story-image img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
-.top-story-image span {
-    position: absolute;
-    inset: auto auto .6rem .65rem;
-    padding-inline: .4rem;
-    color: white;
-    background: var(--ink);
-    font-size: .72rem;
-}
+.story-photo { display: block; width: 100%; max-height: 34rem; object-fit: contain; margin-block: 0 1.25rem; border-radius: var(--curve); }
 .top-story h3 { margin: .72rem 0 .4rem; font-size: clamp(1.45rem, 3.2vw, 2.2rem); font-weight: bold; line-height: 1.5; }
 .top-story h3 a, .headline-list a { color: var(--ink); text-decoration: none; }
 .top-story h3 a:hover, .headline-list a:hover { color: var(--accent); text-decoration: underline; }
@@ -245,6 +238,11 @@ button, .btn, .form-control, .form-select { min-height: 44px; }
 .deck { color: var(--muted); font-size: clamp(1rem, 2vw, 1.24rem); padding-block: .65rem; border-block-end: 1px solid var(--rule); }
 .article-body { white-space: pre-wrap; overflow-wrap: anywhere; }
 .editor-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; max-width: 37rem; margin-block-start: 1.25rem; }
+.news-photo-fields { min-width: 0; margin: .25rem 0 .6rem; padding: .8rem; border: 1px solid var(--rule); border-radius: var(--curve); }
+.news-photo-fields legend { float: none; width: auto; padding-inline: .3rem; margin: 0; font-size: 1rem; font-weight: bold; }
+.editor-photo { display: block; max-width: 100%; max-height: 12rem; width: auto; height: auto; border-radius: var(--curve); margin-block: .4rem; }
+.editor-photo[hidden] { display: none; }
+.photo-remove { display: flex; align-items: center; gap: .5rem; min-height: 44px; }
 .editor-form label, .search-form label { font-weight: bold; }
 .editor-form input, .editor-form textarea, .editor-form select { min-width: 0; max-width: 100%; margin-block-end: .5rem; }
 .editor-form button { justify-self: start; }

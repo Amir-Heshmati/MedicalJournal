@@ -26,6 +26,7 @@ builder.Services.ConfigureApplicationCookie(options =>
 builder.Services.AddScoped<IEditorialStore, EditorialStore>();
 builder.Services.AddScoped<IEditorialWorkflow, EditorialWorkflow>();
 builder.Services.AddScoped<IPublicationQueries, PublicationQueries>();
+builder.Services.AddScoped<IPublicationPhotos, PublicationPhotos>();
 builder.Services.AddScoped<IIssueFileQueries, IssueFileQueries>();
 builder.Services.AddSingleton(TimeProvider.System);
 

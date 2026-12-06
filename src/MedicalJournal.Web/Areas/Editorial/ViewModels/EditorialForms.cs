@@ -5,7 +5,15 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace MedicalJournal.Web.Areas.Editorial.ViewModels;
 
-public sealed class DraftForm : IValidatableObject
+public abstract class NewsPhotoForm
+{
+    public IFormFile? Photo { get; set; }
+
+    [StringLength(PublicationPhoto.MaximumAltLength)]
+    public string? PhotoAlt { get; set; }
+}
+
+public sealed class DraftForm : NewsPhotoForm, IValidatableObject
 {
     [Required(ErrorMessage = "عنوان را وارد کنید."), StringLength(180)]
     public string Title { get; set; } = "";
@@ -26,6 +34,12 @@ public sealed class DraftForm : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        if (Kind == PublicationKind.Article && (Photo is not null || !string.IsNullOrWhiteSpace(PhotoAlt)))
+            yield return new ValidationResult("عکس اختصاصی در این فرم فقط برای خبر است.", [nameof(Photo)]);
+
+        if (Photo is null && !string.IsNullOrWhiteSpace(PhotoAlt))
+            yield return new ValidationResult("برای توضیح عکس، ابتدا یک فایل انتخاب کنید.", [nameof(Photo)]);
+
         if ((Kind == PublicationKind.Article) != IssueId.HasValue)
             yield return new ValidationResult("برای مطلب نشریه یک شماره انتخاب کنید و برای خبر انتخاب شماره را خالی بگذارید.", [nameof(IssueId)]);
     }
@@ -40,8 +54,15 @@ public sealed class IssueForm
     public string Title { get; set; } = "";
 }
 
-public sealed class EditForm
+public sealed class EditForm : NewsPhotoForm
 {
+    public bool RemovePhoto { get; set; }
+
+    [BindNever]
+    public bool IsNews { get; set; }
+
+    [BindNever]
+    public string? ExistingPhotoAlt { get; set; }
     [Required, StringLength(180)]
     public string Title { get; set; } = "";
 

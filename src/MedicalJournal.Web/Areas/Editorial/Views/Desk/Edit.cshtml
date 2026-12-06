@@ -1,10 +1,20 @@
 @model EditForm
 @{ ViewData["Title"] = "ویرایش پیش‌نویس"; }
 <h1>ویرایش پیش‌نویس</h1>
-<form asp-action="Edit" asp-route-id="@ViewData["DraftId"]" method="post" class="editor-form">
+<form asp-action="Edit" asp-route-id="@ViewData["DraftId"]" method="post" enctype="multipart/form-data" class="editor-form">
     <div asp-validation-summary="All"></div>
     <label asp-for="Title">عنوان</label><input asp-for="Title" class="form-control">
     <label asp-for="Summary">خلاصه</label><textarea asp-for="Summary" class="form-control" rows="2"></textarea>
     <label asp-for="Body">متن</label><textarea asp-for="Body" class="form-control" rows="10"></textarea>
+    @if (Model.IsNews)
+    {
+        @if (Model.ExistingPhotoAlt is { } alt)
+        {
+            <img class="editor-photo" src="@Url.Action("Photo", new { id = ViewData["DraftId"] })" alt="@alt">
+            <label class="photo-remove"><input asp-for="RemovePhoto" type="checkbox"> حذف عکس فعلی</label>
+        }
+        <partial name="_NewsPhotoFields" model="Model" />
+    }
     <button class="btn btn-primary">ذخیره تغییرات</button>
 </form>
+@section Scripts { <script src="~/js/news-photo.js" asp-append-version="true" defer></script> }

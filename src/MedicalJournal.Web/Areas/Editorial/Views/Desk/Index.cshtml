@@ -13,6 +13,10 @@
     <article class="desk-row">
         <div>
             <strong>@item.Title</strong>
+            @if (item.PhotoAlt is { } alt)
+            {
+                <img class="editor-photo" src="@Url.Action("Photo", new { id = item.Id })" alt="@alt" loading="lazy">
+            }
             @if (item.ReviewNote is { } note) { <p>نظر سردبیر: @note</p> }
             <div>@(item.Kind == PublicationKind.News ? "خبر" : "مطلب") · @(item.Status switch {
                 PublicationStatus.Draft => "پیش‌نویس", PublicationStatus.InReview => "در حال بازبینی",

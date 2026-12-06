@@ -1,0 +1,11 @@
+@model NewsPhotoForm
+<fieldset class="news-photo-fields" data-news-photo>
+    <legend>عکس خبر</legend>
+    <label asp-for="Photo">فایل JPEG یا PNG تا ۳ مگابایت</label>
+    <input asp-for="Photo" type="file" accept="image/jpeg,image/png" class="form-control" data-photo-input>
+    <span asp-validation-for="Photo" class="text-danger"></span>
+    <label asp-for="PhotoAlt">توضیح عکس برای خواننده صفحه‌خوان</label>
+    <input asp-for="PhotoAlt" class="form-control" maxlength="180" data-photo-alt>
+    <span asp-validation-for="PhotoAlt" class="text-danger"></span>
+    <img class="editor-photo" data-photo-preview hidden alt="">
+</fieldset>

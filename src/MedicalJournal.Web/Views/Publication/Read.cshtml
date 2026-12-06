@@ -4,5 +4,9 @@
     <div class="section-title">@(Model.Item.Kind == MedicalJournal.Domain.Content.PublicationKind.News ? "خبر پزشکی" : "مطلب نشریه")</div>
     <h1>@Model.Item.Title</h1>
     <p class="deck">@Model.Item.Summary</p>
+    @if (Model.Item.PhotoAlt is { } alt)
+    {
+        <img class="story-photo" src="@Url.Action("Photo", new { id = Model.Item.Id })" alt="@alt">
+    }
     <div class="article-body">@Model.Body</div>
 </article>

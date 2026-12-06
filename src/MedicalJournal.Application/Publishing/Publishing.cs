@@ -2,13 +2,14 @@ using MedicalJournal.Domain.Content;
 
 namespace MedicalJournal.Application.Publishing;
 
-public record PublicationItem(int Id, string Title, string Summary, PublicationKind Kind, DateTimeOffset? PublishedAt);
+public record PublicationItem(int Id, string Title, string Summary, PublicationKind Kind, DateTimeOffset? PublishedAt, string? PhotoAlt);
 public record PublicationDetail(PublicationItem Item, string Body);
 public record IssueItem(int Id, int Number, string Title, DateTimeOffset? PublishedAt, bool HasCover, bool HasPdf);
 public record IssueDetail(IssueItem Issue, IReadOnlyList<PublicationItem> Contents);
-public record EditorialItem(int Id, string Title, PublicationKind Kind, PublicationStatus Status, string AuthorId, string? ReviewNote);
-public record DraftEdit(string Title, string Summary, string Body);
-public record DraftInput(string Title, string Summary, string Body, PublicationKind Kind, int? IssueId);
+public record EditorialItem(int Id, string Title, PublicationKind Kind, PublicationStatus Status, string AuthorId, string? ReviewNote, string? PhotoAlt);
+public record DraftEdit(string Title, string Summary, string Body, PublicationKind Kind, string? PhotoAlt);
+public record DraftChanges(string Title, string Summary, string Body, PublicationPhoto? Photo, string? PhotoAlt, bool RemovePhoto);
+public record DraftInput(string Title, string Summary, string Body, PublicationKind Kind, int? IssueId, PublicationPhoto? Photo);
 public enum EditorialAction { Submit, Approve, Publish }
 
 public interface IPublicationQueries
@@ -38,7 +39,7 @@ public interface IEditorialWorkflow
     Task<IReadOnlyList<EditorialItem>> DraftsAsync(string user, bool editor, CancellationToken ct);
     Task<IReadOnlyList<IssueItem>> OpenIssuesAsync(CancellationToken ct);
     Task<DraftEdit> DraftAsync(int id, string user, CancellationToken ct);
-    Task EditDraftAsync(int id, string user, DraftEdit input, CancellationToken ct);
+    Task EditDraftAsync(int id, string user, DraftChanges input, CancellationToken ct);
     Task RequestRevisionAsync(int id, string note, CancellationToken ct);
     Task SetIssueFilesAsync(int id, byte[]? cover, byte[]? pdf, CancellationToken ct);
     Task CreateDraftAsync(DraftInput input, string user, CancellationToken ct);
@@ -57,12 +58,15 @@ public sealed class EditorialWorkflow(IEditorialStore store, TimeProvider clock)
     public async Task<DraftEdit> DraftAsync(int id, string user, CancellationToken ct)
     {
         var item = await EditableAsync(id, user, ct);
-        return new DraftEdit(item.Title, item.Summary, item.Body);
+        return new DraftEdit(item.Title, item.Summary, item.Body, item.Kind, item.PhotoAlt);
     }
 
-    public async Task EditDraftAsync(int id, string user, DraftEdit input, CancellationToken ct)
+    public async Task EditDraftAsync(int id, string user, DraftChanges input, CancellationToken ct)
     {
         var item = await EditableAsync(id, user, ct);
+        if (input.Photo is not null || input.PhotoAlt is not null || item.PhotoAlt is not null || input.RemovePhoto)
+            item.EditPhoto(input.Photo, input.PhotoAlt ?? item.PhotoAlt, input.RemovePhoto);
+
         item.Edit(input.Title, input.Summary, input.Body);
         await store.SaveAsync(ct);
     }
@@ -100,7 +104,11 @@ public sealed class EditorialWorkflow(IEditorialStore store, TimeProvider clock)
                     throw new InvalidOperationException("شماره باز را انتخاب کنید.");
             }
 
-            store.Add(new Publication(input.Title, input.Summary, input.Body, input.Kind, user, input.IssueId));
+            var draft = new Publication(input.Title, input.Summary, input.Body, input.Kind, user, input.IssueId);
+            if (input.Photo is not null)
+                draft.EditPhoto(input.Photo, null, false);
+
+            store.Add(draft);
             await store.SaveAsync(ct);
         }, ct);
 

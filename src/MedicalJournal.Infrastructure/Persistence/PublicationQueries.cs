@@ -18,12 +18,12 @@ public sealed class PublicationQueries(JournalDbContext db) : IPublicationQuerie
             query = query.Where(x => x.Title.Contains(search) || x.Summary.Contains(search));
 
         return await query.OrderByDescending(x => x.PublishedAt).ThenByDescending(x => x.Id).Take(take)
-            .Select(x => new PublicationItem(x.Id, x.Title, x.Summary, x.Kind, x.PublishedAt)).ToListAsync(ct);
+            .Select(x => new PublicationItem(x.Id, x.Title, x.Summary, x.Kind, x.PublishedAt, x.PhotoAlt)).ToListAsync(ct);
     }
 
     public Task<PublicationDetail?> FindAsync(int id, CancellationToken ct)
         => Published.Where(x => x.Id == id)
-            .Select(x => new PublicationDetail(new PublicationItem(x.Id, x.Title, x.Summary, x.Kind, x.PublishedAt), x.Body))
+            .Select(x => new PublicationDetail(new PublicationItem(x.Id, x.Title, x.Summary, x.Kind, x.PublishedAt, x.PhotoAlt), x.Body))
             .SingleOrDefaultAsync(ct);
 
     public async Task<IReadOnlyList<IssueItem>> IssuesAsync(CancellationToken ct)
@@ -36,7 +36,7 @@ public sealed class PublicationQueries(JournalDbContext db) : IPublicationQuerie
             return null;
 
         var items = await Published.Where(x => x.IssueId == id).OrderBy(x => x.Id)
-            .Select(x => new PublicationItem(x.Id, x.Title, x.Summary, x.Kind, x.PublishedAt)).ToListAsync(ct);
+            .Select(x => new PublicationItem(x.Id, x.Title, x.Summary, x.Kind, x.PublishedAt, x.PhotoAlt)).ToListAsync(ct);
 
         return new IssueDetail(issue, items);
     }

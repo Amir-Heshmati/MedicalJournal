@@ -20,6 +20,50 @@ public sealed class Publication
         IssueId = issueId;
     }
 
+    public byte[]? PhotoBytes { get; private set; }
+    public string? PhotoContentType { get; private set; }
+    public string? PhotoAlt { get; private set; }
+
+    public void EditPhoto(PublicationPhoto? photo, string? alt, bool remove)
+    {
+        if (Kind != PublicationKind.News || Status != PublicationStatus.Draft)
+            throw new InvalidOperationException("عکس فقط برای پیش‌نویس خبر قابل تغییر است.");
+
+        if (remove)
+        {
+            if (photo is not null)
+                throw new InvalidOperationException("حذف عکس و انتخاب عکس تازه را هم‌زمان انجام ندهید.");
+
+            PhotoBytes = null;
+            PhotoContentType = null;
+            PhotoAlt = null;
+            return;
+        }
+
+        if (photo is null && PhotoBytes is null)
+        {
+            if (!string.IsNullOrWhiteSpace(alt))
+                throw new InvalidOperationException("برای ثبت توضیح عکس، ابتدا عکس انتخاب کنید.");
+
+            return;
+        }
+
+        var description = (photo?.Alt ?? alt)?.Trim();
+        if (string.IsNullOrEmpty(description) || description.Length > PublicationPhoto.MaximumAltLength)
+            throw new InvalidOperationException("توضیح عکس را حداکثر در ۱۸۰ نویسه وارد کنید.");
+
+        if (photo is not null)
+        {
+            if (PublicationPhoto.DetectContentType(photo.Bytes) != photo.ContentType)
+                throw new InvalidOperationException("نوع یا اندازه عکس معتبر نیست.");
+
+            PhotoBytes = photo.Bytes;
+            PhotoContentType = photo.ContentType;
+        }
+
+        PhotoAlt = description;
+    }
+
     public string? ReviewNote { get; private set; }
 
     public void RequestRevision(string note)

@@ -12,10 +12,12 @@
         @if (Model.News.FirstOrDefault() is { } lead)
         {
             <article>
-                <a class="top-story-image" asp-controller="Publication" asp-action="Read" asp-route-id="@lead.Id" tabindex="-1" aria-hidden="true">
-                    <img src="~/media/medical-research.jpg" asp-append-version="true" alt="" width="1536" height="1024" fetchpriority="high">
-                    <span>تصویر موضوعی</span>
-                </a>
+                @if (lead.PhotoAlt is { } alt)
+                {
+                    <figure class="top-story-image">
+                        <img src="@Url.Action("Photo", "Publication", new { id = lead.Id })" alt="@alt" fetchpriority="high">
+                    </figure>
+                }
                 <h3><a asp-controller="Publication" asp-action="Read" asp-route-id="@lead.Id">@lead.Title</a></h3>
                 <p>@lead.Summary</p>
                 @if (lead.PublishedAt is { } date)
