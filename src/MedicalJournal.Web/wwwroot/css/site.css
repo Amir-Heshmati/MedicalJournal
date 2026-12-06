@@ -249,7 +249,15 @@ button, .btn, .form-control, .form-select { min-height: 44px; }
 .search-form { margin-block: 1.25rem; max-width: 28rem; }
 .search-form .search-box { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 .search-form .search-box > input { border: 0; background: transparent; }
-.search-form .search-box > button { border-radius: var(--curve) 0 0 var(--curve); }
+.search-form .search-box > button { border-radius: var(--curve) 0 0 var(--curve); white-space: nowrap; }
+.news-filters { display: grid; gap: .4rem; }
+.news-category-filter { display: grid; gap: .3rem; margin-block-start: .4rem; }
+.archive-count { color: var(--muted); font-size: .9rem; }
+.story-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; margin-block-end: .3rem; color: var(--muted); font-size: .82rem; }
+.story-meta a { color: var(--accent); }
+.archive-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem 1rem; margin-block-start: 1.4rem; }
+.archive-pagination a { display: inline-flex; min-height: 44px; align-items: center; }
+.archive-pagination span { color: var(--muted); }
 .actions, .desk-row, .desk-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
 .desk-row { justify-content: space-between; }
 .desk-row > *, .desk-actions > * { min-width: 0; max-width: 100%; }

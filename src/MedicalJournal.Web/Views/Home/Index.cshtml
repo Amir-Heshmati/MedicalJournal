@@ -1,5 +1,6 @@
 @model MedicalJournal.Web.Controllers.FrontPage
 @using System.Globalization
+@using MedicalJournal.Web.ViewModels
 @{ ViewData["Title"] = "صفحه اول"; }
 @functions {
     private static readonly CultureInfo Persian = CultureInfo.GetCultureInfo("fa-IR");
@@ -20,10 +21,16 @@
                 }
                 <h3><a asp-controller="Publication" asp-action="Read" asp-route-id="@lead.Id">@lead.Title</a></h3>
                 <p>@lead.Summary</p>
-                @if (lead.PublishedAt is { } date)
-                {
-                    <time datetime="@date.ToString("O")">@DateLabel(date)</time>
-                }
+                <div class="story-meta">
+                    @if (lead.Category is { } category)
+                    {
+                        <a asp-controller="Publication" asp-action="News" asp-route-category="@category">@category.Label()</a>
+                    }
+                    @if (lead.PublishedAt is { } date)
+                    {
+                        <time datetime="@date.ToString("O")">@DateLabel(date)</time>
+                    }
+                </div>
             </article>
         }
         else

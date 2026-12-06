@@ -33,7 +33,7 @@ public sealed class DeskController(IEditorialWorkflow workflow, IPublicationPhot
                 var photo = await ReadPhotoAsync(form, ct);
                 if (ModelState.IsValid)
                 {
-                    await workflow.CreateDraftAsync(new(form.Title, form.Summary, form.Body, form.Kind, form.IssueId, photo), UserId, ct);
+                    await workflow.CreateDraftAsync(new(form.Title, form.Summary, form.Body, form.Kind, form.IssueId, photo, form.Category), UserId, ct);
                     return RedirectToAction(nameof(Index));
                 }
             }
@@ -58,7 +58,7 @@ public sealed class DeskController(IEditorialWorkflow workflow, IPublicationPhot
             {
                 Title = draft.Title, Summary = draft.Summary, Body = draft.Body,
                 IsNews = draft.Kind == PublicationKind.News, PhotoAlt = draft.PhotoAlt,
-                ExistingPhotoAlt = draft.PhotoAlt
+                ExistingPhotoAlt = draft.PhotoAlt, Category = draft.Category
             });
         }
         catch (KeyNotFoundException) { return NotFound(); }
@@ -79,7 +79,7 @@ public sealed class DeskController(IEditorialWorkflow workflow, IPublicationPhot
                 if (ModelState.IsValid)
                 {
                     await workflow.EditDraftAsync(id, UserId,
-                        new(form.Title, form.Summary, form.Body, photo, form.PhotoAlt, form.RemovePhoto), ct);
+                        new(form.Title, form.Summary, form.Body, photo, form.PhotoAlt, form.RemovePhoto, form.Category), ct);
                     return RedirectToAction(nameof(Index));
                 }
             }

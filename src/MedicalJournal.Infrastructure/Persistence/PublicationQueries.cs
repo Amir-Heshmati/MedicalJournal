@@ -9,21 +9,32 @@ public sealed class PublicationQueries(JournalDbContext db) : IPublicationQuerie
     private IQueryable<Publication> Published => db.Publications.AsNoTracking()
         .Where(x => x.Status == PublicationStatus.Published);
 
-    public async Task<IReadOnlyList<PublicationItem>> BrowseAsync(PublicationKind? kind, string? search, int take, CancellationToken ct)
+    public async Task<IReadOnlyList<PublicationItem>> LatestNewsAsync(int take, CancellationToken ct)
+        => await PublishedNews.OrderByDescending(x => x.PublishedAt).ThenByDescending(x => x.Id).Take(take)
+            .Select(x => new PublicationItem(x.Id, x.Title, x.Summary, x.Kind, x.PublishedAt, x.PhotoAlt, x.Category)).ToListAsync(ct);
+
+    public async Task<NewsPage> BrowseNewsAsync(string? search, NewsCategory? category, int page, CancellationToken ct)
     {
-        var query = Published;
-        if (kind is not null)
-            query = query.Where(x => x.Kind == kind);
+        const int pageSize = 6;
+        var query = PublishedNews;
         if (!string.IsNullOrWhiteSpace(search))
             query = query.Where(x => x.Title.Contains(search) || x.Summary.Contains(search));
+        if (category is { } selected)
+            query = query.Where(x => x.Category == selected);
 
-        return await query.OrderByDescending(x => x.PublishedAt).ThenByDescending(x => x.Id).Take(take)
-            .Select(x => new PublicationItem(x.Id, x.Title, x.Summary, x.Kind, x.PublishedAt, x.PhotoAlt)).ToListAsync(ct);
+        var total = await query.CountAsync(ct);
+        var totalPages = (int)Math.Ceiling((double)total / pageSize);
+        var number = Math.Clamp(page, 1, Math.Max(totalPages, 1));
+        var items = await query.OrderByDescending(x => x.PublishedAt).ThenByDescending(x => x.Id)
+            .Skip((number - 1) * pageSize).Take(pageSize)
+            .Select(x => new PublicationItem(x.Id, x.Title, x.Summary, x.Kind, x.PublishedAt, x.PhotoAlt, x.Category))
+            .ToListAsync(ct);
+        return new NewsPage(items, number, totalPages, total);
     }
 
     public Task<PublicationDetail?> FindAsync(int id, CancellationToken ct)
         => Published.Where(x => x.Id == id)
-            .Select(x => new PublicationDetail(new PublicationItem(x.Id, x.Title, x.Summary, x.Kind, x.PublishedAt, x.PhotoAlt), x.Body))
+            .Select(x => new PublicationDetail(new PublicationItem(x.Id, x.Title, x.Summary, x.Kind, x.PublishedAt, x.PhotoAlt, x.Category), x.Body))
             .SingleOrDefaultAsync(ct);
 
     public async Task<IReadOnlyList<IssueItem>> IssuesAsync(CancellationToken ct)
@@ -36,10 +47,12 @@ public sealed class PublicationQueries(JournalDbContext db) : IPublicationQuerie
             return null;
 
         var items = await Published.Where(x => x.IssueId == id).OrderBy(x => x.Id)
-            .Select(x => new PublicationItem(x.Id, x.Title, x.Summary, x.Kind, x.PublishedAt, x.PhotoAlt)).ToListAsync(ct);
+            .Select(x => new PublicationItem(x.Id, x.Title, x.Summary, x.Kind, x.PublishedAt, x.PhotoAlt, x.Category)).ToListAsync(ct);
 
         return new IssueDetail(issue, items);
     }
+
+    private IQueryable<Publication> PublishedNews => Published.Where(x => x.Kind == PublicationKind.News);
 
     private IQueryable<Issue> PublishedIssues => db.Issues.AsNoTracking().Where(x => x.PublishedAt != null);
 }

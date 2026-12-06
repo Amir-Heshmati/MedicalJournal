@@ -10,7 +10,7 @@ public sealed class EditorialStore(JournalDbContext db) : IEditorialStore
     public async Task<IReadOnlyList<EditorialItem>> DraftsAsync(string user, bool editor, CancellationToken ct)
         => await db.Publications.AsNoTracking().Where(x => editor || x.AuthorId == user)
             .OrderByDescending(x => x.Id)
-            .Select(x => new EditorialItem(x.Id, x.Title, x.Kind, x.Status, x.AuthorId, x.ReviewNote, x.PhotoAlt)).ToListAsync(ct);
+            .Select(x => new EditorialItem(x.Id, x.Title, x.Kind, x.Status, x.AuthorId, x.ReviewNote, x.PhotoAlt, x.Category)).ToListAsync(ct);
 
     public async Task<IReadOnlyList<IssueItem>> OpenIssuesAsync(CancellationToken ct)
         => await db.Issues.AsNoTracking().Where(x => x.PublishedAt == null).OrderByDescending(x => x.Number)

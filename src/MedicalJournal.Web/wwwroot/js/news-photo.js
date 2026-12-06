@@ -7,8 +7,11 @@ document.querySelectorAll('[data-news-photo]').forEach(fields => {
     let reader;
 
     function syncKind() {
-        fields.hidden = kind?.value === 'Article';
-        fields.disabled = fields.hidden;
+        const isArticle = kind?.value === 'Article';
+        form.querySelectorAll('[data-news-only]').forEach(section => {
+            section.hidden = isArticle;
+            section.disabled = isArticle;
+        });
     }
 
     function showPreview() {

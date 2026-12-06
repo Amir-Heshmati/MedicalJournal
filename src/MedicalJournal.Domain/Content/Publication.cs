@@ -64,6 +64,19 @@ public sealed class Publication
         PhotoAlt = description;
     }
 
+    public NewsCategory? Category { get; private set; }
+
+    public void Categorize(NewsCategory? category)
+    {
+        if (Kind != PublicationKind.News || Status != PublicationStatus.Draft)
+            throw new InvalidOperationException("دسته فقط برای پیش‌نویس خبر قابل تغییر است.");
+
+        if (category is { } selected && !Enum.IsDefined(selected))
+            throw new InvalidOperationException("دسته خبر معتبر نیست.");
+
+        Category = category;
+    }
+
     public string? ReviewNote { get; private set; }
 
     public void RequestRevision(string note)

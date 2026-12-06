@@ -78,6 +78,9 @@ namespace MedicalJournal.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("Category")
+                        .HasColumnType("int");
+
                     b.Property<int?>("IssueId")
                         .HasColumnType("int");
 

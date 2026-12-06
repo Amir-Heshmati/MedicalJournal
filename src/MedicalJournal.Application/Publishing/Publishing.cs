@@ -2,19 +2,21 @@ using MedicalJournal.Domain.Content;
 
 namespace MedicalJournal.Application.Publishing;
 
-public record PublicationItem(int Id, string Title, string Summary, PublicationKind Kind, DateTimeOffset? PublishedAt, string? PhotoAlt);
+public record PublicationItem(int Id, string Title, string Summary, PublicationKind Kind, DateTimeOffset? PublishedAt, string? PhotoAlt, NewsCategory? Category);
 public record PublicationDetail(PublicationItem Item, string Body);
 public record IssueItem(int Id, int Number, string Title, DateTimeOffset? PublishedAt, bool HasCover, bool HasPdf);
 public record IssueDetail(IssueItem Issue, IReadOnlyList<PublicationItem> Contents);
-public record EditorialItem(int Id, string Title, PublicationKind Kind, PublicationStatus Status, string AuthorId, string? ReviewNote, string? PhotoAlt);
-public record DraftEdit(string Title, string Summary, string Body, PublicationKind Kind, string? PhotoAlt);
-public record DraftChanges(string Title, string Summary, string Body, PublicationPhoto? Photo, string? PhotoAlt, bool RemovePhoto);
-public record DraftInput(string Title, string Summary, string Body, PublicationKind Kind, int? IssueId, PublicationPhoto? Photo);
+public record EditorialItem(int Id, string Title, PublicationKind Kind, PublicationStatus Status, string AuthorId, string? ReviewNote, string? PhotoAlt, NewsCategory? Category);
+public record DraftEdit(string Title, string Summary, string Body, PublicationKind Kind, string? PhotoAlt, NewsCategory? Category);
+public record DraftChanges(string Title, string Summary, string Body, PublicationPhoto? Photo, string? PhotoAlt, bool RemovePhoto, NewsCategory? Category);
+public record DraftInput(string Title, string Summary, string Body, PublicationKind Kind, int? IssueId, PublicationPhoto? Photo, NewsCategory? Category);
+public sealed record NewsPage(IReadOnlyList<PublicationItem> Items, int Number, int TotalPages, int TotalItems);
 public enum EditorialAction { Submit, Approve, Publish }
 
 public interface IPublicationQueries
 {
-    Task<IReadOnlyList<PublicationItem>> BrowseAsync(PublicationKind? kind, string? search, int take, CancellationToken ct);
+    Task<IReadOnlyList<PublicationItem>> LatestNewsAsync(int take, CancellationToken ct);
+    Task<NewsPage> BrowseNewsAsync(string? search, NewsCategory? category, int page, CancellationToken ct);
     Task<PublicationDetail?> FindAsync(int id, CancellationToken ct);
     Task<IReadOnlyList<IssueItem>> IssuesAsync(CancellationToken ct);
     Task<IssueDetail?> IssueAsync(int id, CancellationToken ct);
@@ -58,7 +60,7 @@ public sealed class EditorialWorkflow(IEditorialStore store, TimeProvider clock)
     public async Task<DraftEdit> DraftAsync(int id, string user, CancellationToken ct)
     {
         var item = await EditableAsync(id, user, ct);
-        return new DraftEdit(item.Title, item.Summary, item.Body, item.Kind, item.PhotoAlt);
+        return new DraftEdit(item.Title, item.Summary, item.Body, item.Kind, item.PhotoAlt, item.Category);
     }
 
     public async Task EditDraftAsync(int id, string user, DraftChanges input, CancellationToken ct)
@@ -66,6 +68,9 @@ public sealed class EditorialWorkflow(IEditorialStore store, TimeProvider clock)
         var item = await EditableAsync(id, user, ct);
         if (input.Photo is not null || input.PhotoAlt is not null || item.PhotoAlt is not null || input.RemovePhoto)
             item.EditPhoto(input.Photo, input.PhotoAlt ?? item.PhotoAlt, input.RemovePhoto);
+
+        if (item.Kind == PublicationKind.News || input.Category is not null)
+            item.Categorize(input.Category);
 
         item.Edit(input.Title, input.Summary, input.Body);
         await store.SaveAsync(ct);
@@ -107,6 +112,9 @@ public sealed class EditorialWorkflow(IEditorialStore store, TimeProvider clock)
             var draft = new Publication(input.Title, input.Summary, input.Body, input.Kind, user, input.IssueId);
             if (input.Photo is not null)
                 draft.EditPhoto(input.Photo, null, false);
+
+            if (input.Category is not null)
+                draft.Categorize(input.Category);
 
             store.Add(draft);
             await store.SaveAsync(ct);

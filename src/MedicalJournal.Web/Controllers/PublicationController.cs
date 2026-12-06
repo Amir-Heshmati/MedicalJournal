@@ -1,5 +1,6 @@
 using MedicalJournal.Application.Publishing;
 using MedicalJournal.Domain.Content;
+using MedicalJournal.Web.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MedicalJournal.Web.Controllers;
@@ -7,10 +8,17 @@ namespace MedicalJournal.Web.Controllers;
 public sealed class PublicationController(IPublicationQueries queries, IIssueFileQueries files, IPublicationPhotos photos) : Controller
 {
     [HttpGet("/news")]
-    public async Task<IActionResult> News(string? q, CancellationToken ct)
+    public async Task<IActionResult> News(string? q, NewsCategory? category, int? p, CancellationToken ct)
     {
-        ViewData["Query"] = q;
-        return View(await queries.BrowseAsync(PublicationKind.News, q, 100, ct));
+        if (!ModelState.IsValid || category is { } selected && !Enum.IsDefined(selected))
+            return BadRequest("فیلتر یا شماره صفحه معتبر نیست.");
+
+        var search = q?.Trim();
+        if (search?.Length > 160)
+            return BadRequest("عبارت جستجو نباید بیشتر از ۱۶۰ نویسه باشد.");
+
+        var results = await queries.BrowseNewsAsync(search, category, p ?? 1, ct);
+        return View(new NewsArchivePage(results, search, category));
     }
 
     [HttpGet("/read/{id:int}")]

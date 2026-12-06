@@ -13,6 +13,7 @@
     </select>
     <label asp-for="Summary">خلاصه</label><textarea asp-for="Summary" class="form-control" rows="2"></textarea>
     <label asp-for="Body">متن</label><textarea asp-for="Body" class="form-control" rows="10"></textarea>
+    <partial name="_NewsCategory" model="Model" />
     <partial name="_NewsPhotoFields" model="Model" />
     <button class="btn btn-primary">ذخیره پیش‌نویس</button>
 </form>

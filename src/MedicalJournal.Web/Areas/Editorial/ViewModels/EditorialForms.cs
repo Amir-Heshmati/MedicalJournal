@@ -9,6 +9,9 @@ public abstract class NewsPhotoForm
 {
     public IFormFile? Photo { get; set; }
 
+    [EnumDataType(typeof(NewsCategory))]
+    public NewsCategory? Category { get; set; }
+
     [StringLength(PublicationPhoto.MaximumAltLength)]
     public string? PhotoAlt { get; set; }
 }
@@ -34,6 +37,9 @@ public sealed class DraftForm : NewsPhotoForm, IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        if (Kind == PublicationKind.Article && Category is not null)
+            yield return new ValidationResult("دسته فقط برای خبر قابل انتخاب است.", [nameof(Category)]);
+
         if (Kind == PublicationKind.Article && (Photo is not null || !string.IsNullOrWhiteSpace(PhotoAlt)))
             yield return new ValidationResult("عکس اختصاصی در این فرم فقط برای خبر است.", [nameof(Photo)]);
 

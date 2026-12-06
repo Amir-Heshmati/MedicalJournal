@@ -1,8 +1,20 @@
 @model MedicalJournal.Application.Publishing.PublicationDetail
+@using MedicalJournal.Web.ViewModels
+@using System.Globalization
 @{ ViewData["Title"] = Model.Item.Title; }
 <article class="reading">
     <div class="section-title">@(Model.Item.Kind == MedicalJournal.Domain.Content.PublicationKind.News ? "خبر پزشکی" : "مطلب نشریه")</div>
     <h1>@Model.Item.Title</h1>
+    <div class="story-meta">
+        @if (Model.Item.Category is { } category)
+        {
+            <a asp-action="News" asp-route-category="@category">@category.Label()</a>
+        }
+        @if (Model.Item.PublishedAt is { } date)
+        {
+            <time datetime="@date.ToString("O")">@date.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("fa-IR"))</time>
+        }
+    </div>
     <p class="deck">@Model.Item.Summary</p>
     @if (Model.Item.PhotoAlt is { } alt)
     {

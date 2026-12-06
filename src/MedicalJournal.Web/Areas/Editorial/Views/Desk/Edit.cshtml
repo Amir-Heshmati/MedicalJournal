@@ -13,6 +13,7 @@
             <img class="editor-photo" src="@Url.Action("Photo", new { id = ViewData["DraftId"] })" alt="@alt">
             <label class="photo-remove"><input asp-for="RemovePhoto" type="checkbox"> حذف عکس فعلی</label>
         }
+        <partial name="_NewsCategory" model="Model" />
         <partial name="_NewsPhotoFields" model="Model" />
     }
     <button class="btn btn-primary">ذخیره تغییرات</button>
