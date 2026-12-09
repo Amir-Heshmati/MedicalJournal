@@ -1,0 +1,198 @@
+#Requires -Version 7.0
+param(
+    [ValidateRange(1024, 65535)]
+    [int]$Port = 5189
+)
+$ErrorActionPreference='Stop'
+$PSNativeCommandUseErrorActionPreference=$true
+$env:DOTNET_CLI_TELEMETRY_OPTOUT='1'
+$root = Split-Path -Parent $PSScriptRoot
+$env:DOTNET_CLI_HOME = Join-Path $root '.cli'
+if (!$env:NUGET_PACKAGES) { $env:NUGET_PACKAGES = Join-Path $root '.cli/packages' }
+$db='MedicalJournal_Check_'+[guid]::NewGuid().ToString('N')
+$env:ConnectionStrings__Journal="Server=localhost;Database=$db;Integrated Security=True;TrustServerCertificate=True"
+$env:Setup__Author__User='check-author'
+$env:Setup__Editor__User='check-editor'
+$pass=[guid]::NewGuid().ToString()+'Aa!9'
+$env:Setup__Author__Password=$pass
+$env:Setup__Editor__Password=$pass
+$env:Logging__LogLevel__Microsoft='Warning'
+$env:LocalPort="$Port"
+$env:ASPNETCORE_ENVIRONMENT='Development'
+$base="http://127.0.0.1:$Port"
+$web = Join-Path $root 'src/MedicalJournal.Web'
+$scratch = Join-Path $root ".cli/phase-tests/$db"
+$artifacts = Join-Path $root '.cli/phase-test-build'
+New-Item -ItemType Directory -Path $scratch -Force | Out-Null
+if (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue) {
+    throw "Port $Port is already in use."
+}
+
+dotnet build (Join-Path $web 'MedicalJournal.Web.csproj') --artifacts-path $artifacts
+$dll = Join-Path $artifacts 'bin/MedicalJournal.Web/debug/MedicalJournal.Web.dll'
+function Page($path,$session) { Invoke-WebRequest "$base$path" -WebSession $session -SkipHttpErrorCheck }
+function Form($path,$session,$field,$body) {
+    $match=[regex]::Match($field.Content,'name="__RequestVerificationToken"[^>]+value="([^"]+)"')
+    if(!$match.Success){throw "Missing antiforgery token for $path"}
+    $body['__RequestVerificationToken']=$match.Groups[1].Value
+    Invoke-WebRequest "$base$path" -WebSession $session -Method Post -Body $body -SkipHttpErrorCheck
+}
+function Check($condition,$name) { if(!$condition){throw $name}; Write-Output "PASS $name" }
+Push-Location $web
+try {
+    dotnet $dll --initialize
+    $server=Start-Process dotnet -ArgumentList ('"'+$dll+'"') -PassThru -WindowStyle Hidden -RedirectStandardOutput "$scratch/server.out" -RedirectStandardError "$scratch/server.err"
+    try {
+        $anonymous=[Microsoft.PowerShell.Commands.WebRequestSession]::new()
+        $ready=$false
+        for($i=0;$i -lt 25;$i++){
+            try { $ready=(Page '/' $anonymous).StatusCode -eq 200; if($ready){break} } catch { if($i -eq 24){ Write-Output $_ } }
+            Start-Sleep -Milliseconds 400
+        }
+        if(!$ready){Get-Content "$scratch/server.out","$scratch/server.err" -Tail 30; try{(Page '/' $anonymous) | Select-Object StatusCode,Content | Format-List}catch{}}
+        Check $ready 'public home'
+        Check ((Page '/Editorial/Desk' $anonymous).BaseResponse.RequestMessage.RequestUri.AbsolutePath -eq '/account/login') 'anonymous denied'
+        $author=[Microsoft.PowerShell.Commands.WebRequestSession]::new()
+        $editor=[Microsoft.PowerShell.Commands.WebRequestSession]::new()
+        foreach($tuple in @(@($author,'check-author'),@($editor,'check-editor'))){
+            $session=$tuple[0]
+            $response=Form '/account/login' $session (Page '/account/login' $session) @{UserName=$tuple[1];Password=$pass}
+            Check ($response.BaseResponse.RequestMessage.RequestUri.AbsolutePath -match 'Editorial') "login $($tuple[1])"
+        }
+        Check ((Page '/Editorial/Desk/CreateIssue' $author).StatusCode -eq 403) 'author cannot create issue'
+        $response=Form '/Editorial/Desk/CreateIssue' $editor (Page '/Editorial/Desk/CreateIssue' $editor) @{Number=1;Title='Medical issue smoke'}
+        Check ($response.Content -match 'Medical issue smoke') 'issue creation'
+        $fileForm=Page '/Editorial/Desk/Files/1' $editor
+        $token=[regex]::Match($fileForm.Content,'name="__RequestVerificationToken"[^>]+value="([^"]+)"').Groups[1].Value
+        $pdfPath=Join-Path $scratch 'check.pdf'
+        $badPath=Join-Path $scratch 'check.txt'
+        [IO.File]::WriteAllText($pdfPath,"%PDF-1.4`n%%EOF",[Text.Encoding]::ASCII)
+        [IO.File]::WriteAllText($badPath,"invalid",[Text.Encoding]::ASCII)
+        $bad=Invoke-WebRequest "$base/Editorial/Desk/Files/1" -WebSession $editor -Method Post -Form @{ Pdf=Get-Item $badPath; __RequestVerificationToken=$token } -SkipHttpErrorCheck
+        Check ($bad.Content -match 'validation-summary-errors') 'invalid PDF rejected'
+        Add-Type -AssemblyName System.Drawing
+        $coverPath=Join-Path $scratch 'check.jpg'
+        $bitmap=[Drawing.Bitmap]::new(240,320)
+        try {
+            $drawing=[Drawing.Graphics]::FromImage($bitmap)
+            try { $drawing.Clear([Drawing.Color]::FromArgb(22,60,54)) } finally { $drawing.Dispose() }
+            $bitmap.Save($coverPath,[Drawing.Imaging.ImageFormat]::Jpeg)
+        } finally { $bitmap.Dispose() }
+        $uploaded=Invoke-WebRequest "$base/Editorial/Desk/Files/1" -WebSession $editor -Method Post -Form @{ Pdf=Get-Item $pdfPath; Cover=Get-Item $coverPath; __RequestVerificationToken=$token } -SkipHttpErrorCheck
+        Check ($uploaded.BaseResponse.RequestMessage.RequestUri.AbsolutePath -eq '/Editorial') 'PDF upload'
+        Check ((Page '/issues/1/pdf' $anonymous).StatusCode -eq 404) 'unpublished PDF hidden'
+        $form=Page '/Editorial/Desk/Create' $author
+        $invalid=Form '/Editorial/Desk/Create' $author $form @{Title='';Kind='News'}
+        Check ($invalid.Content -match 'validation-summary-errors') 'invalid draft rejected'
+        $newsPage=Page '/Editorial/Desk/Create' $author
+        $newsToken=[regex]::Match($newsPage.Content,'name="__RequestVerificationToken"[^>]+value="([^"]+)"').Groups[1].Value
+        $photoPath=Join-Path $web 'wwwroot/media/medical-research.jpg'
+        $newsData=@{Title='Health news smoke';Summary='Test news summary';Body='Test news body';Kind='News';Photo=Get-Item $photoPath;__RequestVerificationToken=$newsToken}
+        $missing=Invoke-WebRequest "$base/Editorial/Desk/Create" -WebSession $author -Method Post -Form $newsData -SkipHttpErrorCheck
+        Check ($missing.Content -match 'validation-summary-errors') 'photo requires alternative text'
+        $newsData.PhotoAlt='Researchers review a chart'
+        $newsData.Photo=Get-Item $badPath
+        $invalidPhoto=Invoke-WebRequest "$base/Editorial/Desk/Create" -WebSession $author -Method Post -Form $newsData -SkipHttpErrorCheck
+        Check ($invalidPhoto.Content -match 'validation-summary-errors') 'invalid news photo rejected'
+        $newsData.Photo=Get-Item $photoPath
+        $news=Invoke-WebRequest "$base/Editorial/Desk/Create" -WebSession $author -Method Post -Form $newsData -SkipHttpErrorCheck
+        Check ($news.BaseResponse.RequestMessage.RequestUri.AbsolutePath -eq '/Editorial') 'news draft with photo'
+        Check ((Page '/read/1/photo' $anonymous).StatusCode -eq 404) 'draft photo hidden from public'
+        $privateAsset=Page '/Editorial/Desk/Photo/1' $editor
+        Check ($privateAsset.Headers['Content-Type'] -match 'image/jpeg' -and $privateAsset.Headers['Cache-Control'] -match 'no-store') 'editor can preview private photo'
+        Check ((Page '/Editorial/Desk/Photo/1' $anonymous).BaseResponse.RequestMessage.RequestUri.AbsolutePath -eq '/account/login') 'anonymous denied editorial photo'
+        $issueForm=Page '/Editorial/Desk/Create' $author
+        $article=Form '/Editorial/Desk/Create' $author $issueForm @{Title='Issue article smoke';Summary='Test article summary';Body='Test article body';Kind='Article';IssueId=1}
+        Check ($article.Content -match 'Issue article smoke') 'issue article draft'
+        Check ((Page '/read/1' $anonymous).StatusCode -eq 404) 'draft hidden'
+        $forged=Form '/Editorial/Desk/Change/1' $author $article @{transition='Approve'}
+        Check ($forged.StatusCode -eq 403) 'author cannot approve'
+        foreach($id in 1,2){
+            $null=Form "/Editorial/Desk/Change/$id" $author (Page '/Editorial/Desk' $author) @{transition='Submit'}
+            if($id -eq 2){
+                $null=Form '/Editorial/Desk/RequestRevision/2' $editor (Page '/Editorial/Desk' $editor) @{Note='Please revise the summary'}
+                Check ((Page '/Editorial/Desk' $author).Content -match 'Please revise the summary') 'editor revision visible'
+                $edit=Form '/Editorial/Desk/Edit/2' $author (Page '/Editorial/Desk/Edit/2' $author) @{Title='Issue article smoke';Summary='Revised summary';Body='Test article body'}
+                Check ($edit.BaseResponse.RequestMessage.RequestUri.AbsolutePath -eq '/Editorial') 'author revision saved'
+                $null=Form '/Editorial/Desk/Change/2' $author (Page '/Editorial/Desk' $author) @{transition='Submit'}
+            }
+            $null=Form "/Editorial/Desk/Change/$id" $editor (Page '/Editorial/Desk' $editor) @{transition='Approve'}
+        }
+        $null=Form '/Editorial/Desk/Change/1' $editor (Page '/Editorial/Desk' $editor) @{transition='Publish'}
+        Check ((Page '/news?q=Health' $anonymous).Content -match 'Health news smoke') 'published news searchable'
+        $publishedPhoto=Page '/read/1/photo' $anonymous
+        Check ($publishedPhoto.StatusCode -eq 200 -and $publishedPhoto.Headers['Content-Type'] -match 'image/jpeg') 'published photo available locally'
+        Check ((Page '/read/1' $anonymous).Content -match 'Researchers review a chart') 'photo alt appears on news page'
+        Check ((Page '/' $anonymous).Content -match '/read/1/photo') 'published lead uses uploaded photo'
+        Check ((Page '/read/2' $anonymous).StatusCode -eq 404) 'approved issue article hidden'
+        Check ((Page '/Editorial/Desk/PreviewIssue/1' $author).StatusCode -eq 403) 'author cannot access editorial issue preview'
+        $null=Form '/Editorial/Desk/Create' $author (Page '/Editorial/Desk/Create' $author) @{Title='Second issue article';Summary='Second preview summary';Body='Second test body';Kind='Article';IssueId=1}
+        $before=Page '/Editorial/Desk/PreviewIssue/1' $editor
+        Check ($before.StatusCode -eq 200 -and $before.Content -match 'Issue article smoke[\s\S]*Second issue article' -and $before.Content -notmatch 'action="/Editorial/Desk/PublishIssue/1"') 'private preview shows initial order and blocks incomplete issue'
+        $bad=Form '/Editorial/Desk/MoveIssueArticle/1' $editor $before @{articleId=1;earlier='true'}
+        Check ($bad.StatusCode -eq 404) 'cannot move content from outside the issue'
+        $after=Form '/Editorial/Desk/MoveIssueArticle/1' $editor $before @{articleId=3;earlier='true'}
+        Check ($after.Content -match 'Second issue article[\s\S]*Issue article smoke') 'editor can reorder issue'
+        Check ((Page '/issues/1' $anonymous).StatusCode -eq 404) 'issue stays private before publication'
+        $null=Form '/Editorial/Desk/Change/3' $author (Page '/Editorial' $author) @{transition='Submit'}
+        $null=Form '/Editorial/Desk/Change/3' $editor (Page '/Editorial' $editor) @{transition='Approve'}
+        Check ((Page '/Editorial/Desk/PreviewIssue/1' $editor).Content -match 'action="/Editorial/Desk/PublishIssue/1"') 'approved preview offers publish'
+        $null=Form '/Editorial/Desk/PublishIssue/1' $editor (Page '/Editorial/Desk' $editor) @{}
+        Check ((Page '/issues/1' $anonymous).Content -match 'Issue article smoke') 'published issue contents'
+        Check ((Page '/issues/1' $anonymous).Content -match 'Second issue article[\s\S]*Issue article smoke') 'published issue preserves reordered contents'
+        Check ((Page '/Editorial/Desk/PreviewIssue/1' $editor).StatusCode -eq 404) 'preview closes after publication'
+        $movePublished=Form '/Editorial/Desk/MoveIssueArticle/1' $editor (Page '/Editorial' $editor) @{articleId=3;earlier='false'}
+        Check ($movePublished.StatusCode -eq 404 -and (Page '/issues/1' $anonymous).Content -match 'Second issue article[\s\S]*Issue article smoke') 'published order cannot be altered'
+        Check ((Page '/issues/1/cover' $anonymous).Headers['Content-Type'] -match 'image/jpeg') 'published JPEG cover'
+        Check ((Page '/issues/1/pdf' $anonymous).Headers['Content-Type'] -match 'application/pdf') 'published PDF download'
+        $frontResponse=Page '/' $anonymous
+        Check ($frontResponse.Headers['Content-Security-Policy'] -match "default-src 'self'") 'local-only resource policy'
+        Check ($frontResponse.Content -notmatch '(?i)(src|href)\s*=\s*["''](?:https?:)?//') 'no external assets or links on home'
+        $externalHost=Invoke-WebRequest "$base/" -Headers @{Host='external.invalid'} -SkipHttpErrorCheck
+        Check ($externalHost.StatusCode -eq 400) 'non-local host rejected'
+        $listeners=Get-NetTCPConnection -LocalPort $Port -State Listen
+        Check (@($listeners).Count -ge 1 -and @($listeners | Where-Object LocalAddress -NotIn '127.0.0.1','::1').Count -eq 0) 'loopback-only listener'
+        Check ((Page '/read/2' $anonymous).Content -match 'Test article body') 'published article visible'
+        $draft=Form '/Editorial/Desk/Create' $author (Page '/Editorial/Desk/Create' $author) @{Title='گزارش پژوهش‌های دانشگاه';Summary='این مطلب برای بررسی نمایش فرم ثبت شده است.';Body='متن پیش‌نویس';Kind='News'}
+        Check ($draft.BaseResponse.RequestMessage.RequestUri.AbsolutePath -eq '/Editorial') 'draft available for edit check'
+        $null=Form '/Editorial/Desk/CreateIssue' $editor (Page '/Editorial/Desk/CreateIssue' $editor) @{Number=2;Title='شماره باز'}
+        $editPhotoPage=Page '/Editorial/Desk/Edit/4' $author
+        $editToken=[regex]::Match($editPhotoPage.Content,'name="__RequestVerificationToken"[^>]+value="([^"]+)"').Groups[1].Value
+        $editPhotoData=@{Title='گزارش پژوهش‌های دانشگاه';Summary='این مطلب برای بررسی نمایش فرم ثبت شده است.';Body='متن پیش‌نویس';Photo=Get-Item (Join-Path $web 'wwwroot/brand.png');PhotoAlt='عکس دوم';__RequestVerificationToken=$editToken}
+        $edited=Invoke-WebRequest "$base/Editorial/Desk/Edit/4" -WebSession $author -Method Post -Form $editPhotoData -SkipHttpErrorCheck
+        Check ($edited.BaseResponse.RequestMessage.RequestUri.AbsolutePath -eq '/Editorial' -and (Page '/Editorial/Desk/Photo/4' $author).Headers['Content-Type'] -match 'image/png') 'existing draft supports adding photo'
+        $remove=Form '/Editorial/Desk/Edit/4' $author (Page '/Editorial/Desk/Edit/4' $author) @{Title=$editPhotoData.Title;Summary=$editPhotoData.Summary;Body=$editPhotoData.Body;RemovePhoto='true'}
+        Check ($remove.BaseResponse.RequestMessage.RequestUri.AbsolutePath -eq '/Editorial' -and (Page '/Editorial/Desk/Photo/4' $author).StatusCode -eq 404) 'draft photo can be removed'
+        $articleCategory=Form '/Editorial/Desk/Create' $author (Page '/Editorial/Desk/Create' $author) @{Title='Invalid category';Summary='Test';Body='Test';Kind='Article';IssueId=1;Category='Research'}
+        Check ($articleCategory.Content -match 'validation-summary-errors') 'journal article cannot have a news category'
+        $draftCategory=Form '/Editorial/Desk/Edit/4' $author (Page '/Editorial/Desk/Edit/4' $author) @{Title='Draft only';Summary='Archive hidden';Body='Draft';Category='PublicHealth'}
+        Check ($draftCategory.BaseResponse.RequestMessage.RequestUri.AbsolutePath -eq '/Editorial') 'draft category can be edited'
+        $editorDraft=Page '/Editorial/Desk/Edit/4' $author
+        Check ($editorDraft.Content -match 'value="PublicHealth"[^>]*selected|selected[^>]*value="PublicHealth"') 'saved category stays selected in edit'
+        foreach($id in 5..12){
+            $category=if($id -eq 12){'Education'}else{'Research'}
+            $response=Form '/Editorial/Desk/Create' $author (Page '/Editorial/Desk/Create' $author) @{Title="Archive lab $id";Summary="Archive summary $id";Body='Archive test body';Kind='News';Category=$category}
+            Check ($response.BaseResponse.RequestMessage.RequestUri.AbsolutePath -eq '/Editorial') "archive draft $id"
+            $null=Form "/Editorial/Desk/Change/$id" $author (Page '/Editorial' $author) @{transition='Submit'}
+            $null=Form "/Editorial/Desk/Change/$id" $editor (Page '/Editorial' $editor) @{transition='Approve'}
+            $null=Form "/Editorial/Desk/Change/$id" $editor (Page '/Editorial' $editor) @{transition='Publish'}
+        }
+        $firstPage=Page '/news?q=Archive&category=Research' $anonymous
+        Check (([regex]::Matches($firstPage.Content,'<article class="listed archive-story">')).Count -eq 6) 'filtered archive shows six results on first page'
+        Check ($firstPage.Content -notmatch 'Archive lab 12|Archive lab 5<' -and $firstPage.Content -match 'Archive lab 11') 'category filter and stable descending order'
+        $next=[regex]::Match($firstPage.Content,'href="([^"]+)" rel="next"|rel="next"[^>]*href="([^"]+)"')
+        Check $next.Success 'next page link rendered'
+        $nextUrl=[Net.WebUtility]::HtmlDecode($next.Groups[1].Value+$next.Groups[2].Value)
+        Check ($nextUrl -match 'q=Archive' -and $nextUrl -match 'category=Research' -and $nextUrl -match 'p=2') 'next page preserves filters'
+        $secondPage=Page $nextUrl $anonymous
+        Check (([regex]::Matches($secondPage.Content,'<article class="listed archive-story">')).Count -eq 1 -and $secondPage.Content -match 'Archive lab 5') 'second page has the final result'
+        Check ((Page '/news?category=PublicHealth' $anonymous).Content -notmatch 'Draft only') 'unpublished category stays hidden'
+        Check ((Page '/news?category=999' $anonymous).StatusCode -eq 400) 'invalid category is rejected'
+        Check ((Page '/news?q=Archive&category=Research&p=2147483647' $anonymous).Content -match 'Archive lab 5') 'out-of-range page resolves to last page'
+    } finally { if(!$server.HasExited){Stop-Process -Id $server.Id} }
+} finally {
+    Pop-Location
+    if($db -match '^MedicalJournal_Check_[0-9a-f]{32}$'){
+        sqlcmd -S localhost -E -C -b -Q "IF DB_ID(N'$db') IS NOT NULL BEGIN ALTER DATABASE [$db] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [$db]; END;"
+    }
+}
