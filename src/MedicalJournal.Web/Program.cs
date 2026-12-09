@@ -25,6 +25,7 @@ builder.Services.ConfigureApplicationCookie(options =>
 });
 builder.Services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.Zero);
 builder.Services.AddScoped<IAuthorAccounts, AuthorAccounts>();
+builder.Services.AddScoped<IJournalIntake, JournalIntake>();
 builder.Services.AddScoped<IEditorialStore, EditorialStore>();
 builder.Services.AddScoped<IEditorialWorkflow, EditorialWorkflow>();
 builder.Services.AddScoped<IPublicationQueries, PublicationQueries>();

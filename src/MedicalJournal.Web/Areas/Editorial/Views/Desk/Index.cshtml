@@ -16,9 +16,11 @@
 @if (TempData["Notice"] is string notice) { <p class="alert alert-warning" role="status">@notice</p> }
 <div class="actions mb-4">
     <a class="btn btn-primary" asp-action="Create">پیش‌نویس جدید</a>
+    <a class="btn btn-outline-secondary" asp-controller="Intake" asp-action="Index">مقالات ارسالی و داوری</a>
     @if (Model.IsEditor)
     {
         <a class="btn btn-outline-secondary" asp-action="CreateIssue">شماره جدید</a>
+        <a class="btn btn-outline-secondary" asp-controller="Intake" asp-action="Messages">پیام‌های تماس</a>
         <a class="btn btn-outline-secondary" asp-controller="Authors" asp-action="Index">مدیریت نویسندگان</a>
     }
 </div>

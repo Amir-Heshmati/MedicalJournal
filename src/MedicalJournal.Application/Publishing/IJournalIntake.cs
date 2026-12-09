@@ -1,0 +1,23 @@
+using MedicalJournal.Domain.Content;
+
+namespace MedicalJournal.Application.Publishing;
+
+public sealed record SubmissionRow(int Id, string Title, SubmissionStatus Status);
+public sealed record SubmissionTracking(SubmissionStatus Status, string? DecisionNote, string Title, string Summary, string Body, string? References);
+public sealed record IssueArticleSearchHit(int Id, string Title, string Summary, int IssueId, int IssueNumber);
+
+public interface IJournalIntake
+{
+    Task<Guid> SubmitAsync(string name, string email, string title, string summary, string body, string? references, CancellationToken ct);
+    Task<SubmissionTracking?> TrackAsync(Guid token, CancellationToken ct);
+    Task<IReadOnlyList<SubmissionRow>> SubmissionsAsync(string user, bool editor, CancellationToken ct);
+    Task<DeskSubmission?> SubmissionAsync(int id, string user, bool editor, CancellationToken ct);
+    Task AssignAsync(int id, string reviewer, CancellationToken ct);
+    Task ReviewAsync(int id, string reviewer, ReviewRecommendation recommendation, string note, CancellationToken ct);
+    Task RequestRevisionAsync(int id, string note, CancellationToken ct);
+    Task ResubmitAsync(Guid token, string title, string summary, string body, string? references, CancellationToken ct);
+    Task DecideAsync(int id, bool accept, int? issueId, string note, string editorId, CancellationToken ct);
+    Task ContactAsync(string name, string email, string subject, string body, CancellationToken ct);
+    Task<IReadOnlyList<ContactMessage>> MessagesAsync(CancellationToken ct);
+    Task MarkReadAsync(int id, CancellationToken ct);
+}

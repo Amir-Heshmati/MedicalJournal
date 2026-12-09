@@ -3,7 +3,7 @@ using MedicalJournal.Domain.Content;
 namespace MedicalJournal.Application.Publishing;
 
 public record PublicationItem(int Id, string Title, string Summary, PublicationKind Kind, DateTimeOffset? PublishedAt, string? PhotoAlt, NewsCategory? Category);
-public record PublicationDetail(PublicationItem Item, string Body, PublicCorrection? Correction, string? AuthorName, int? IssueId);
+public record PublicationDetail(PublicationItem Item, string Body, PublicCorrection? Correction, string? AuthorName, int? IssueId, string? References);
 public record IssueItem(int Id, int Number, string Title, DateTimeOffset? PublishedAt, bool HasCover, bool HasPdf);
 public record IssueContentItem(int Id, string Title, string Summary, string? AuthorName);
 public record IssueDetail(IssueItem Issue, IReadOnlyList<IssueContentItem> Contents);
@@ -11,9 +11,9 @@ public record EditorialItem(int Id, string Title, PublicationKind Kind, Publicat
 public sealed record PublicCorrection(string Reason, DateTimeOffset At);
 public sealed record NewsHistoryItem(NewsChangeKind Kind, string Reason, DateTimeOffset At, string Editor, string PreviousTitle, string PreviousSummary, string PreviousBody);
 public sealed record PublishedNewsEdit(int Id, string Title, string Summary, string Body, string Version, PublicationStatus Status, IReadOnlyList<NewsHistoryItem> History);
-public record DraftEdit(string Title, string Summary, string Body, PublicationKind Kind, string? PhotoAlt, NewsCategory? Category);
-public record DraftChanges(string Title, string Summary, string Body, PublicationPhoto? Photo, string? PhotoAlt, bool RemovePhoto, NewsCategory? Category);
-public record DraftInput(string Title, string Summary, string Body, PublicationKind Kind, int? IssueId, PublicationPhoto? Photo, NewsCategory? Category);
+public record DraftEdit(string Title, string Summary, string Body, PublicationKind Kind, string? PhotoAlt, NewsCategory? Category, string? References);
+public record DraftChanges(string Title, string Summary, string Body, PublicationPhoto? Photo, string? PhotoAlt, bool RemovePhoto, NewsCategory? Category, string? References);
+public record DraftInput(string Title, string Summary, string Body, PublicationKind Kind, int? IssueId, PublicationPhoto? Photo, NewsCategory? Category, string? References);
 public sealed record NewsPage(IReadOnlyList<PublicationItem> Items, int Number, int TotalPages, int TotalItems);
 public sealed record IssuePreviewItem(int Id, string Title, string Summary, PublicationStatus Status);
 public sealed record IssuePreview(int Id, int Number, string Title, IReadOnlyList<IssuePreviewItem> Contents)
@@ -26,6 +26,7 @@ public interface IPublicationQueries
 {
     Task<IReadOnlyList<PublicationItem>> LatestNewsAsync(int take, CancellationToken ct);
     Task<NewsPage> BrowseNewsAsync(string? search, NewsCategory? category, int page, CancellationToken ct);
+    Task<IReadOnlyList<IssueArticleSearchHit>> SearchIssueArticlesAsync(string query, CancellationToken ct);
     Task<PublicationDetail?> FindAsync(int id, CancellationToken ct);
     Task<IReadOnlyList<IssueItem>> IssuesAsync(CancellationToken ct);
     Task<IssueDetail?> IssueAsync(int id, CancellationToken ct);
@@ -76,7 +77,7 @@ public sealed class EditorialWorkflow(IEditorialStore store, TimeProvider clock)
     public async Task<DraftEdit> DraftAsync(int id, string user, CancellationToken ct)
     {
         var item = await EditableAsync(id, user, ct);
-        return new DraftEdit(item.Title, item.Summary, item.Body, item.Kind, item.PhotoAlt, item.Category);
+        return new DraftEdit(item.Title, item.Summary, item.Body, item.Kind, item.PhotoAlt, item.Category, item.References);
     }
 
     public async Task EditDraftAsync(int id, string user, DraftChanges input, CancellationToken ct)
@@ -88,6 +89,7 @@ public sealed class EditorialWorkflow(IEditorialStore store, TimeProvider clock)
         if (item.Kind == PublicationKind.News || input.Category is not null)
             item.Categorize(input.Category);
 
+        item.SetReferences(input.References);
         item.Edit(input.Title, input.Summary, input.Body);
         await store.SaveAsync(ct);
     }
@@ -132,6 +134,7 @@ public sealed class EditorialWorkflow(IEditorialStore store, TimeProvider clock)
             if (input.Category is not null)
                 draft.Categorize(input.Category);
 
+            draft.SetReferences(input.References);
             store.Add(draft);
             await store.SaveAsync(ct);
         }, ct);

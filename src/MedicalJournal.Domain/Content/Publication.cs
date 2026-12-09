@@ -7,7 +7,7 @@ public sealed class Publication
 {
     private Publication() { }
 
-    public Publication(string title, string summary, string body, PublicationKind kind, string authorId, int? issueId)
+    public Publication(string title, string summary, string body, PublicationKind kind, string authorId, int? issueId, string? creditedAuthor = null)
     {
         if ((kind == PublicationKind.Article) != issueId.HasValue)
             throw new ArgumentException("مطالب نشریه باید شماره داشته باشند.");
@@ -18,10 +18,22 @@ public sealed class Publication
         Kind = kind;
         AuthorId = authorId;
         IssueId = issueId;
+        CreditedAuthor = creditedAuthor?.Trim();
     }
 
     public byte[]? PhotoBytes { get; private set; }
     public string? PhotoContentType { get; private set; }
+    public string? CreditedAuthor { get; private set; }
+    public string? References { get; private set; }
+
+    public void SetReferences(string? references)
+    {
+        if (Status != PublicationStatus.Draft || references?.Length > 6000)
+            throw new InvalidOperationException("منابع پیش‌نویس باید حداکثر ۶۰۰۰ نویسه باشند.");
+
+        References = string.IsNullOrWhiteSpace(references) ? null : references.Trim();
+    }
+
     public string? PhotoAlt { get; private set; }
 
     public void EditPhoto(PublicationPhoto? photo, string? alt, bool remove)

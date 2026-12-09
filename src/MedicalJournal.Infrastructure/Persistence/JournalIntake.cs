@@ -1,0 +1,108 @@
+using System.Data;
+using MedicalJournal.Application.Publishing;
+using MedicalJournal.Domain.Content;
+using Microsoft.EntityFrameworkCore;
+
+namespace MedicalJournal.Infrastructure.Persistence;
+
+public sealed class JournalIntake(JournalDbContext db, IAuthorAccounts authors, TimeProvider clock) : IJournalIntake
+{
+    public async Task<Guid> SubmitAsync(string name, string email, string title, string summary, string body, string? references, CancellationToken ct)
+    {
+        var item = new DeskSubmission(name, email, title, summary, body, references, clock.GetUtcNow());
+        db.DeskSubmissions.Add(item);
+        await db.SaveChangesAsync(ct);
+        return item.Token;
+    }
+
+    public Task<SubmissionTracking?> TrackAsync(Guid token, CancellationToken ct)
+        => db.DeskSubmissions.AsNoTracking().Where(x => x.Token == token)
+            .Select(x => new SubmissionTracking(x.Status, x.DecisionNote, x.Title, x.Summary, x.Body, x.References)).SingleOrDefaultAsync(ct);
+
+    public async Task<IReadOnlyList<SubmissionRow>> SubmissionsAsync(string user, bool editor, CancellationToken ct)
+        => await db.DeskSubmissions.AsNoTracking().Where(x => editor || x.ReviewerId == user)
+            .OrderByDescending(x => x.Id).Take(100).Select(x => new SubmissionRow(x.Id, x.Title, x.Status)).ToListAsync(ct);
+
+    public Task<DeskSubmission?> SubmissionAsync(int id, string user, bool editor, CancellationToken ct)
+        => db.DeskSubmissions.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && (editor || x.ReviewerId == user), ct);
+
+    public async Task AssignAsync(int id, string reviewer, CancellationToken ct)
+    {
+        var item = await FindAsync(id, ct);
+        if (await authors.FindAsync(reviewer, ct) is not { Disabled: false })
+            throw new InvalidOperationException("یک داور فعال از نویسندگان انتخاب کنید.");
+
+        item.Assign(reviewer);
+        await SaveReviewAsync(ct);
+    }
+
+    public async Task ReviewAsync(int id, string reviewer, ReviewRecommendation recommendation, string note, CancellationToken ct)
+    {
+        var item = await FindAsync(id, ct);
+        if (item.ReviewerId != reviewer)
+            throw new KeyNotFoundException();
+
+        item.Review(reviewer, recommendation, note);
+        await SaveReviewAsync(ct);
+    }
+
+    public async Task RequestRevisionAsync(int id, string note, CancellationToken ct)
+    {
+        var item = await FindAsync(id, ct);
+        item.RequestRevision(note);
+        await SaveReviewAsync(ct);
+    }
+
+    public async Task ResubmitAsync(Guid token, string title, string summary, string body, string? references, CancellationToken ct)
+    {
+        var item = await db.DeskSubmissions.SingleOrDefaultAsync(x => x.Token == token, ct) ?? throw new KeyNotFoundException();
+        item.Resubmit(title, summary, body, references);
+        await SaveReviewAsync(ct);
+    }
+
+    public async Task DecideAsync(int id, bool accept, int? issueId, string note, string editorId, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var item = await FindAsync(id, ct);
+        item.Decide(accept, note);
+
+        if (accept)
+        {
+            if (issueId is not int target || !await db.Issues.AnyAsync(x => x.Id == target && x.PublishedAt == null, ct))
+                throw new InvalidOperationException("برای پذیرش مقاله، یک شماره باز انتخاب کنید.");
+
+            var draft = new Publication(item.Title, item.Summary, item.Body, PublicationKind.Article, editorId, target, item.Name);
+            draft.SetReferences(item.References);
+            db.Publications.Add(draft);
+        }
+
+        await SaveReviewAsync(ct);
+        await transaction.CommitAsync(ct);
+    }
+
+    public async Task ContactAsync(string name, string email, string subject, string body, CancellationToken ct)
+    {
+        db.ContactMessages.Add(new ContactMessage(name, email, subject, body, clock.GetUtcNow()));
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<ContactMessage>> MessagesAsync(CancellationToken ct)
+        => await db.ContactMessages.AsNoTracking().OrderBy(x => x.ReadAt != null)
+            .ThenByDescending(x => x.Id).Take(100).ToListAsync(ct);
+
+    public async Task MarkReadAsync(int id, CancellationToken ct)
+    {
+        var item = await db.ContactMessages.FindAsync([id], ct) ?? throw new KeyNotFoundException();
+        item.MarkRead(clock.GetUtcNow());
+        await db.SaveChangesAsync(ct);
+    }
+
+    private async Task<DeskSubmission> FindAsync(int id, CancellationToken ct)
+        => await db.DeskSubmissions.FindAsync([id], ct) ?? throw new KeyNotFoundException();
+
+    private async Task SaveReviewAsync(CancellationToken ct)
+    {
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException) { throw new InvalidOperationException("وضعیت تغییر کرده است. صفحه را دوباره باز کنید."); }
+    }
+}

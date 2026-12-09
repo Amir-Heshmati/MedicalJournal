@@ -1,0 +1,66 @@
+@model MedicalJournal.Web.ViewModels.SubmissionReviewPage
+@using MedicalJournal.Web.ViewModels
+@{ ViewData["Title"] = Model.Submission.Title; var item = Model.Submission; }
+<a asp-action="Index">بازگشت به مقالات ارسالی</a>
+<h1 class="mt-3">@item.Title</h1>
+@if (TempData["IntakeNotice"] is string notice) { <p class="alert alert-warning" role="status">@notice</p> }
+<p class="story-meta">@item.Status.Label()</p>
+@if (Model.IsEditor) { <p>@item.Name · <bdi>@item.Email</bdi></p> }
+<p class="deck">@item.Summary</p>
+<div class="article-body">@item.Body</div>
+@if (item.References is { Length: > 0 } references)
+{
+    <h2 class="mt-3">منابع</h2>
+    <div class="article-body">@references</div>
+}
+@if (Model.IsEditor && item.Status is SubmissionStatus.Received or SubmissionStatus.Assigned)
+{
+    <form class="editor-form" asp-action="Assign" asp-route-id="@item.Id" method="post">
+        <label for="reviewer">داور</label>
+        <select id="reviewer" name="reviewer" class="form-select" required>
+            <option value="">انتخاب داور</option>
+            @foreach (var reviewer in Model.Authors.Where(x => !x.Disabled))
+            {
+                <option value="@reviewer.Id" selected="@(reviewer.Id == item.ReviewerId)">@(reviewer.DisplayName ?? reviewer.UserName)</option>
+            }
+        </select>
+        <button class="btn btn-primary">واگذاری داوری</button>
+    </form>
+}
+@if (!Model.IsEditor && item.Status == SubmissionStatus.Assigned)
+{
+    <form class="editor-form" asp-action="Review" asp-route-id="@item.Id" method="post">
+        <label for="recommendation">پیشنهاد داور</label>
+        <select id="recommendation" name="Recommendation" class="form-select" required>
+            @foreach (var recommendation in Enum.GetValues<ReviewRecommendation>())
+            { <option value="@recommendation">@recommendation.Label()</option> }
+        </select>
+        <label for="review-note">نظر داوری</label>
+        <textarea id="review-note" name="Note" class="form-control" maxlength="3000" rows="5" required></textarea>
+        <button class="btn btn-primary">ثبت داوری</button>
+    </form>
+}
+@if (item.Recommendation is { } result)
+{
+    <h2 class="mt-4">نظر داوری</h2>
+    <p>@result.Label()</p>
+    <p>@item.ReviewNote</p>
+}
+@if (Model.IsEditor && item.Status == SubmissionStatus.Reviewed)
+{
+    <form class="editor-form" asp-action="Decide" asp-route-id="@item.Id" method="post">
+        <label for="target-issue">شماره باز برای مقاله پذیرفته‌شده</label>
+        <select id="target-issue" name="IssueId" class="form-select">
+            <option value="">انتخاب شماره</option>
+            @foreach (var issue in Model.Issues) { <option value="@issue.Id">@issue.Number · @issue.Title</option> }
+        </select>
+        <label for="decision-note">دلیل تصمیم برای نویسنده</label>
+        <textarea id="decision-note" name="Note" class="form-control" maxlength="3000" rows="3" required></textarea>
+        <div class="actions">
+            <button class="btn btn-primary" name="Accept" value="true">پذیرش و ایجاد پیش‌نویس</button>
+            <button class="btn btn-outline-secondary" name="Accept" value="false">رد مقاله</button>
+            <button class="btn btn-outline-secondary" asp-action="RequestRevision" asp-route-id="@item.Id">درخواست اصلاح</button>
+        </div>
+    </form>
+}
+@if (item.DecisionNote is { } decision) { <p class="mt-3"><strong>تصمیم سردبیر</strong> · @decision</p> }

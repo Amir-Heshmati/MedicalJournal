@@ -9,6 +9,9 @@ public abstract class NewsPhotoForm
 {
     public IFormFile? Photo { get; set; }
 
+    [StringLength(6000)]
+    public string? References { get; set; }
+
     [EnumDataType(typeof(NewsCategory))]
     public NewsCategory? Category { get; set; }
 

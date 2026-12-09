@@ -11,11 +11,18 @@ public sealed class JournalDbContext(DbContextOptions<JournalDbContext> options)
     public DbSet<Publication> Publications => Set<Publication>();
     public DbSet<NewsChange> NewsChanges => Set<NewsChange>();
     public DbSet<AuthorProfile> AuthorProfiles => Set<AuthorProfile>();
+    public DbSet<DeskSubmission> DeskSubmissions => Set<DeskSubmission>();
+    public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
     public DbSet<Issue> Issues => Set<Issue>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        var submission = builder.Entity<DeskSubmission>();
+        submission.HasIndex(x => x.Token).IsUnique();
+        submission.HasIndex(x => x.ReviewerId);
+        submission.Property(x => x.ReviewerId).HasMaxLength(450);
+        submission.Property(x => x.Version).IsRowVersion();
         var author = builder.Entity<AuthorProfile>();
         author.HasKey(x => x.UserId);
         author.Property(x => x.DisplayName).HasMaxLength(120);
@@ -30,6 +37,8 @@ public sealed class JournalDbContext(DbContextOptions<JournalDbContext> options)
         publication.Property(x => x.Summary).HasMaxLength(400);
         publication.Property(x => x.AuthorId).HasMaxLength(450);
         publication.Property(x => x.PhotoContentType).HasMaxLength(32);
+        publication.Property(x => x.CreditedAuthor).HasMaxLength(120);
+        publication.Property(x => x.References).HasMaxLength(6000);
         publication.Property(x => x.PhotoAlt).HasMaxLength(PublicationPhoto.MaximumAltLength);
         publication.Property(x => x.ReviewNote).HasMaxLength(1000);
         publication.Property(x => x.Version).IsRowVersion();

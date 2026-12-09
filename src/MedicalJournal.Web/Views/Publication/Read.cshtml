@@ -34,4 +34,16 @@
         </aside>
     }
     <div class="article-body">@Model.Body</div>
+    @if (Model.References is { } references)
+    {
+        <section class="mt-4" aria-label="منابع">
+            <h2>منابع</h2>
+            <ol>
+                @foreach (var reference in references.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    <li>@reference</li>
+                }
+            </ol>
+        </section>
+    }
 </article>

@@ -266,6 +266,46 @@ try {
         Check ($namedIssue.Content -match 'Named issue article' -and $namedIssue.Content -match 'Renamed Test Writer' -and $namedIssue.Content -match '<time datetime=') 'issue lists authors and publication date'
         Check ((Page '/read/14' $anonymous).Content -match 'href="/issues/2"') 'article links back to its issue'
         Check ((Page '/issues' $anonymous).Content -match '<time datetime=') 'issue archive shows release dates'
+        $contact = Page '/contact' $anonymous
+        $null = Form '/contact' $anonymous $contact @{Name='Test reader';Email='reader@example.test';Subject='Local contact check';Body='A private message'}
+        Check ((Page '/Editorial/Intake/Messages' $author).StatusCode -eq 403) 'contact access restricted'
+        $inbox = Page '/Editorial/Intake/Messages' $editor
+        Check ($inbox.Content -match 'Local contact check') 'editor sees public contact submission'
+        $read = Form '/Editorial/Intake/MarkRead/1' $editor $inbox @{}
+        Check ($read.Content -notmatch 'action="/Editorial/Intake/MarkRead/1"') 'message marked read'
+        $form = Page '/submit' $anonymous
+        $payload = @{Name='Independent Researcher';Email='researcher@example.test';Title='Peer review fixture';Summary='Public summary';Body='Initial manuscript body';References="Citation one`nCitation two"}
+        $tracking = Form '/submit' $anonymous $form $payload
+        $track = $tracking.BaseResponse.RequestMessage.RequestUri.AbsolutePath
+        Check ($track -match '^/submission/[0-9a-f-]{36}$' -and $tracking.Content -notmatch 'researcher@example.test') 'private submission tracking'
+        $review='/Editorial/Intake/Submission/1'
+        Check ((Page $review $author).StatusCode -eq 404) 'unassigned writer cannot view manuscript'
+        $reviewPage=Page $review $editor
+        $reviewer=[regex]::Match($reviewPage.Content, '<option value="([^"]+)">check-author</option>').Groups[1].Value
+        Check ($reviewer.Length -gt 0) 'editor can choose reviewer'
+        $null=Form '/Editorial/Intake/Assign/1' $editor $reviewPage @{reviewer=$reviewer}
+        $assigned=Page $review $author
+        Check ($assigned.Content -match 'Initial manuscript' -and $assigned.Content -notmatch 'researcher@example.test') 'assigned reviewer sees manuscript without contact email'
+        Check ((Page $review $newSession).StatusCode -eq 404) 'other writer cannot see assigned manuscript'
+        $null=Form '/Editorial/Intake/Review/1' $author $assigned @{Recommendation='Revise';Note='Clarify the method'}
+        $null=Form '/Editorial/Intake/RequestRevision/1' $editor (Page $review $editor) @{Note='Please clarify your method'}
+        $revision=Page $track $anonymous
+        Check ($revision.Content -match 'Please clarify your method' -and $revision.Content -match 'name="References"') 'tracking offers resubmission'
+        $null=Form "$track/revise" $anonymous $revision @{Title=$payload.Title;Summary=$payload.Summary;Body='Uncommon searchable words in manuscript';References=$payload.References}
+        Check ((Page $review $author).StatusCode -eq 404) 'revision returns to editorial queue'
+        $null=Form '/Editorial/Intake/Assign/1' $editor (Page $review $editor) @{reviewer=$reviewer}
+        $null=Form '/Editorial/Intake/Review/1' $author (Page $review $author) @{Recommendation='Accept';Note='Method is now clear'}
+        $null=Form '/Editorial/Desk/CreateIssue' $editor (Page '/Editorial/Desk/CreateIssue' $editor) @{Number=3;Title='Peer Reviewed Issue'}
+        $null=Form '/Editorial/Intake/Decide/1' $editor (Page $review $editor) @{Accept='true';IssueId=3;Note='Accepted for the next issue'}
+        Check ((Page $track $anonymous).Content -match 'Accepted for the next issue') 'tracking shows acceptance'
+        Check ((Page '/article-search?q=Uncommon' $anonymous).Content -notmatch 'Peer review fixture') 'article search excludes unpublished manuscripts'
+        $null=Form '/Editorial/Desk/Change/15' $editor (Page '/Editorial' $editor) @{transition='Submit'}
+        $null=Form '/Editorial/Desk/Change/15' $editor (Page '/Editorial' $editor) @{transition='Approve'}
+        $null=Form '/Editorial/Desk/PublishIssue/3' $editor (Page '/Editorial/Desk/PreviewIssue/3' $editor) @{}
+        $published=Page '/read/15' $anonymous
+        Check ($published.StatusCode -eq 200 -and $published.Content -match 'Independent Researcher' -and $published.Content -match '<li>Citation one</li>' -and $published.Content -match '<li>Citation two</li>') 'publication retains external author and individual references'
+        $result=Page '/article-search?q=Uncommon' $anonymous
+        Check ($result.Content -match 'Peer review fixture' -and $result.Content -match 'href="/issues/3"') 'body-only search finds published article and issue'
     } finally { if(!$server.HasExited){Stop-Process -Id $server.Id} }
 } finally {
     Pop-Location

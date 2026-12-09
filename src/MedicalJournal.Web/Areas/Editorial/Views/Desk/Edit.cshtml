@@ -6,6 +6,8 @@
     <label asp-for="Title">عنوان</label><input asp-for="Title" class="form-control">
     <label asp-for="Summary">خلاصه</label><textarea asp-for="Summary" class="form-control" rows="2"></textarea>
     <label asp-for="Body">متن</label><textarea asp-for="Body" class="form-control" rows="10"></textarea>
+    <label asp-for="References">منابع، هر منبع در یک سطر</label>
+    <textarea asp-for="References" class="form-control" rows="3" maxlength="6000"></textarea>
     @if (Model.IsNews)
     {
         @if (Model.ExistingPhotoAlt is { } alt)

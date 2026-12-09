@@ -38,8 +38,8 @@ public sealed class PublicationQueries(JournalDbContext db) : IPublicationQuerie
                 db.NewsChanges.Where(change => change.PublicationId == x.Id && change.Kind == NewsChangeKind.Correction)
                     .OrderByDescending(change => change.At).ThenByDescending(change => change.Id)
                     .Select(change => new PublicCorrection(change.Reason, change.At)).FirstOrDefault(),
-                db.AuthorProfiles.Where(profile => profile.UserId == x.AuthorId)
-                    .Select(profile => profile.DisplayName).FirstOrDefault(), x.IssueId))
+                x.CreditedAuthor ?? db.AuthorProfiles.Where(profile => profile.UserId == x.AuthorId)
+                    .Select(profile => profile.DisplayName).FirstOrDefault(), x.IssueId, x.References))
             .SingleOrDefaultAsync(ct);
 
     public async Task<IReadOnlyList<IssueItem>> IssuesAsync(CancellationToken ct)
@@ -54,11 +54,20 @@ public sealed class PublicationQueries(JournalDbContext db) : IPublicationQuerie
         var items = await Published.Where(x => x.IssueId == id)
             .OrderBy(x => x.IssuePosition ?? int.MaxValue).ThenBy(x => x.Id)
             .Select(x => new IssueContentItem(x.Id, x.Title, x.Summary,
-                db.AuthorProfiles.Where(profile => profile.UserId == x.AuthorId)
+                x.CreditedAuthor ?? db.AuthorProfiles.Where(profile => profile.UserId == x.AuthorId)
                     .Select(profile => profile.DisplayName).FirstOrDefault())).ToListAsync(ct);
 
         return new IssueDetail(issue, items);
     }
+
+    public async Task<IReadOnlyList<IssueArticleSearchHit>> SearchIssueArticlesAsync(string query, CancellationToken ct)
+        => await (from article in Published
+                  join issue in PublishedIssues on article.IssueId equals issue.Id
+                  where article.Kind == PublicationKind.Article &&
+                    (article.Title.Contains(query) || article.Summary.Contains(query) || article.Body.Contains(query))
+                  orderby issue.Number descending, article.IssuePosition ?? int.MaxValue, article.Id
+                  select new IssueArticleSearchHit(article.Id, article.Title, article.Summary, issue.Id, issue.Number))
+                  .Take(50).ToListAsync(ct);
 
     private IQueryable<Publication> PublishedNews => Published.Where(x => x.Kind == PublicationKind.News);
 
