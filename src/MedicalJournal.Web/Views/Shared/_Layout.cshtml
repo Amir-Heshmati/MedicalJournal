@@ -11,6 +11,8 @@
 </head>
 <body>
     @{
+        var reviewerOnly = User.IsInRole("Reviewer") && !User.IsInRole("Author") && !User.IsInRole("Editor");
+        var deskController = reviewerOnly ? "Intake" : "Desk";
         var controller = ViewContext.RouteData.Values["controller"]?.ToString();
         var action = ViewContext.RouteData.Values["action"]?.ToString();
         var area = ViewContext.RouteData.Values["area"]?.ToString();
@@ -46,7 +48,7 @@
             <div class="header-account">
                 @if (User.Identity?.IsAuthenticated == true)
                 {
-                    <a class="account-link" asp-area="Editorial" asp-controller="Desk" asp-action="Index" aria-current="@(area == "Editorial" ? "page" : null)">پنل تیم نشریه</a>
+                    <a class="account-link" asp-area="Editorial" asp-controller="@deskController" asp-action="Index" aria-current="@(area == "Editorial" ? "page" : null)">@((reviewerOnly) ? "صف داوری" : "پنل تیم نشریه")</a>
                     <form asp-area="" asp-controller="Account" asp-action="Logout" method="post">
                         <button class="nav-button">خروج</button>
                     </form>
@@ -81,7 +83,7 @@
                     <a asp-area="" asp-controller="Journal" asp-action="Contact">تماس با نشریه</a>
                     @if (User.Identity?.IsAuthenticated == true)
                     {
-                        <a asp-area="Editorial" asp-controller="Desk" asp-action="Index">ورود به پنل</a>
+                        <a asp-area="Editorial" asp-controller="@deskController" asp-action="Index">ورود به پنل</a>
                     }
                     else
                     {

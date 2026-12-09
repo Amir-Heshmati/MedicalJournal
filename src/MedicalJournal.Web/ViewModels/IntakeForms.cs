@@ -37,6 +37,15 @@ public sealed class SubmissionForm : VisitorForm
     public string? References { get; set; }
 }
 
+public sealed class AssignReviewForm
+{
+    [Required, StringLength(450)]
+    public string Reviewer { get; set; } = "";
+
+    [Required]
+    public DateOnly? DueOn { get; set; }
+}
+
 public sealed class ReviewForm
 {
     [EnumDataType(typeof(ReviewRecommendation))]
@@ -76,7 +85,7 @@ public sealed class ResubmitForm
 }
 
 public sealed record SubmissionReviewPage(DeskSubmission Submission, bool IsEditor,
-    IReadOnlyList<AuthorAccount> Authors, IReadOnlyList<IssueItem> Issues, IReadOnlyList<SubmissionRoundHistory> History);
+    IReadOnlyList<AuthorAccount> Authors, IReadOnlyList<IssueItem> Issues, IReadOnlyList<SubmissionRoundHistory> History, DateOnly Today);
 public sealed record IssueArticleSearchPage(string? Query, IReadOnlyList<IssueArticleSearchHit> Results);
 
 public static class SubmissionLabels

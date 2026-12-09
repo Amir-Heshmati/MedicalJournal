@@ -2,7 +2,7 @@
 @using MedicalJournal.Web.ViewModels
 @using System.Globalization
 @{ ViewData["Title"] = "مقالات ارسالی و داوری"; }
-<a asp-controller="Desk" asp-action="Index">بازگشت به پنل</a>
+@if (Model.IsEditor || User.IsInRole("Author")) { <a asp-controller="Desk" asp-action="Index">بازگشت به پنل</a> }
 <h1 class="mt-3">مقالات ارسالی و داوری</h1>
 <form asp-action="Index" method="get" class="editor-form mb-3">
     <label for="intake-query">جستجو در عنوان یا چکیده</label>
@@ -41,6 +41,11 @@
         <div class="story-meta">
             <span>@item.Status.Label()</span>
             @if (Model.IsEditor) { <span>داور: @(item.ReviewerName ?? "تعیین نشده")</span> }
+            @if (item.ReviewDueOn is { } due)
+            {
+                <span>مهلت: <time datetime="@due.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@due.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("fa-IR"))</time></span>
+                @if (item.Status == SubmissionStatus.Assigned && due < Model.Today) { <strong class="text-danger">مهلت گذشته</strong> }
+            }
             <time datetime="@item.Received.ToString("O")">@item.Received.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("fa-IR"))</time>
         </div>
     </article>

@@ -5,7 +5,14 @@
 <a asp-action="Index">بازگشت به مقالات ارسالی</a>
 <h1 class="mt-3">@item.Title</h1>
 @if (TempData["IntakeNotice"] is string notice) { <p class="alert alert-warning" role="status">@notice</p> }
-<p class="story-meta">دور @item.RoundNumber · @item.Status.Label()</p>
+<p class="story-meta">
+    دور @item.RoundNumber · @item.Status.Label()
+    @if (item.ReviewDueOn is { } due)
+    {
+        <span>مهلت داوری: <time datetime="@due.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@due.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("fa-IR"))</time></span>
+        @if (item.Status == SubmissionStatus.Assigned && due < Model.Today) { <strong class="text-danger">مهلت گذشته</strong> }
+    }
+</p>
 @if (Model.IsEditor) { <p>@item.Name · <bdi>@item.Email</bdi></p> }
 <p class="deck">@item.Summary</p>
 <div class="article-body">@item.Body</div>
@@ -20,11 +27,13 @@
         <label for="reviewer">داور</label>
         <select id="reviewer" name="reviewer" class="form-select" required>
             <option value="">انتخاب داور</option>
-            @foreach (var reviewer in Model.Authors.Where(x => !x.Disabled))
+            @foreach (var reviewer in Model.Authors)
             {
                 <option value="@reviewer.Id" selected="@(reviewer.Id == item.ReviewerId)">@(reviewer.DisplayName ?? reviewer.UserName)</option>
             }
         </select>
+        <label for="review-due">مهلت داوری</label>
+        <input id="review-due" name="DueOn" type="date" class="form-control" min="@Model.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" value="@(item.ReviewDueOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))" required>
         <button class="btn btn-primary">واگذاری داوری</button>
     </form>
 }
@@ -92,6 +101,7 @@
                 {
                     <time datetime="@reviewed.ToString("O")">@reviewed.ToString("d MMMM yyyy، HH:mm", CultureInfo.GetCultureInfo("fa-IR"))</time>
                 }
+                @if (round.ReviewDueOn is { } previousDue) { <p>مهلت آن دور: @previousDue.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("fa-IR"))</p> }
                 <p>@round.ReviewNote</p>
                 <h3 class="mt-3">تصمیم سردبیر</h3>
                 @if (round.DecisionAt is { } decided)

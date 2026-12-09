@@ -13,7 +13,7 @@ public static class JournalSetup
         await provider.GetRequiredService<JournalDbContext>().Database.MigrateAsync();
         var roles = provider.GetRequiredService<RoleManager<IdentityRole>>();
         var users = provider.GetRequiredService<UserManager<IdentityUser>>();
-        foreach (var role in new[] { "Author", "Editor" })
+        foreach (var role in new[] { "Author", "Editor", "Reviewer" })
         {
             if (!await roles.RoleExistsAsync(role))
                 Require(await roles.CreateAsync(new IdentityRole(role)));

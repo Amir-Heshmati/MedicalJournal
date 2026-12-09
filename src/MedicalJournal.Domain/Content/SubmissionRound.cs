@@ -13,6 +13,7 @@ public sealed class SubmissionRound
         Body = item.Body;
         References = item.References;
         ReviewerId = item.ReviewerId;
+        ReviewDueOn = item.ReviewDueOn;
         Recommendation = item.Recommendation;
         ReviewNote = item.ReviewNote;
         ReviewedAt = item.ReviewedAt;
@@ -27,6 +28,7 @@ public sealed class SubmissionRound
     public string Summary { get; private set; } = "";
     public string Body { get; private set; } = "";
     public string? References { get; private set; }
+    public DateOnly? ReviewDueOn { get; private set; }
     public string? ReviewerId { get; private set; }
     public ReviewRecommendation? Recommendation { get; private set; }
     public string? ReviewNote { get; private set; }

@@ -37,7 +37,7 @@ public sealed class JournalIntake(JournalDbContext db, IAuthorAccounts authors, 
             .Select(x => new SubmissionRow(x.Id, x.Title, x.Status,
                 db.AuthorProfiles.Where(profile => profile.UserId == x.ReviewerId).Select(profile => profile.DisplayName).FirstOrDefault()
                 ?? db.Users.Where(account => account.Id == x.ReviewerId).Select(account => account.UserName).FirstOrDefault(),
-                x.Received)).ToListAsync(ct);
+                x.Received, x.ReviewDueOn)).ToListAsync(ct);
         return new QueuePage<SubmissionRow>(items, page.Number, page.TotalPages, total);
     }
 
@@ -54,13 +54,16 @@ public sealed class JournalIntake(JournalDbContext db, IAuthorAccounts authors, 
                       ?? db.Users.Where(user => user.Id == round.ReviewerId)
                           .Select(user => user.UserName).FirstOrDefault())).ToListAsync(ct);
 
-    public async Task AssignAsync(int id, string reviewer, CancellationToken ct)
+    public async Task AssignAsync(int id, string reviewer, DateOnly dueOn, CancellationToken ct)
     {
         var item = await FindAsync(id, ct);
-        if (await authors.FindAsync(reviewer, ct) is not { Disabled: false })
-            throw new InvalidOperationException("یک داور فعال از نویسندگان انتخاب کنید.");
+        if (await authors.FindAsync(reviewer, ct) is not { Disabled: false, IsReviewer: true })
+            throw new InvalidOperationException("یک حساب داور فعال انتخاب کنید.");
 
-        item.Assign(reviewer);
+        if (dueOn < DateOnly.FromDateTime(clock.GetLocalNow().DateTime))
+            throw new InvalidOperationException("مهلت داوری نمی‌تواند قبل از امروز باشد.");
+
+        item.Assign(reviewer, dueOn);
         await SaveReviewAsync(ct);
     }
 

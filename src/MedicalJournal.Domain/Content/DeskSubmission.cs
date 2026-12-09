@@ -29,6 +29,7 @@ public sealed class DeskSubmission
     public string? References { get; private set; }
     public DateTimeOffset Received { get; private set; }
     public SubmissionStatus Status { get; private set; }
+    public DateOnly? ReviewDueOn { get; private set; }
     public string? ReviewerId { get; private set; }
     public ReviewRecommendation? Recommendation { get; private set; }
     public string? ReviewNote { get; private set; }
@@ -38,12 +39,13 @@ public sealed class DeskSubmission
     public string? DecisionNote { get; private set; }
     public byte[] Version { get; private set; } = [];
 
-    public void Assign(string reviewerId)
+    public void Assign(string reviewerId, DateOnly dueOn)
     {
         if (Status is not (SubmissionStatus.Received or SubmissionStatus.Assigned))
             throw new InvalidOperationException("تغییر داور برای این وضعیت ممکن نیست.");
 
         ReviewerId = reviewerId;
+        ReviewDueOn = dueOn;
         Status = SubmissionStatus.Assigned;
     }
 
@@ -87,6 +89,7 @@ public sealed class DeskSubmission
         Recommendation = null;
         DecisionNote = null;
         ReviewerId = null;
+        ReviewDueOn = null;
         Status = SubmissionStatus.Received;
         return previousRound;
     }

@@ -23,7 +23,7 @@ public sealed class AuthorsController(IAuthorAccounts authors) : Controller
         {
             try
             {
-                await authors.CreateAsync(form.UserName, form.DisplayName, form.Password, ct);
+                await authors.CreateAsync(form.UserName, form.DisplayName, form.Password, form.Role, ct);
                 return RedirectToAction(nameof(Index));
             }
             catch (InvalidOperationException ex) { ModelState.AddModelError("", ex.Message); }

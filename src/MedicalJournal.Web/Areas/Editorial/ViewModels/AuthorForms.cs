@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using MedicalJournal.Application.Publishing;
 
 namespace MedicalJournal.Web.Areas.Editorial.ViewModels;
 
@@ -12,6 +13,8 @@ public class EditAuthorForm
 
 public sealed class CreateAuthorForm : EditAuthorForm
 {
+    [EnumDataType(typeof(EditorialAccountRole))]
+    public EditorialAccountRole Role { get; set; }
     [Required(ErrorMessage = "نام کاربری را وارد کنید."), StringLength(80)]
     public string UserName { get; set; } = "";
 

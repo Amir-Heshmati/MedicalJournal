@@ -15,9 +15,16 @@ public sealed class AccountController(SignInManager<IdentityUser> signIn) : Cont
     {
         if (ModelState.IsValid)
         {
-            var result = await signIn.PasswordSignInAsync(input.UserName, input.Password, false, true);
-            if (result.Succeeded)
-                return Url.IsLocalUrl(input.ReturnUrl) ? LocalRedirect(input.ReturnUrl) : RedirectToAction("Index", "Desk", new { area = "Editorial" });
+            var account = await signIn.UserManager.FindByNameAsync(input.UserName);
+            if (account is not null && (await signIn.PasswordSignInAsync(account, input.Password, false, true)).Succeeded)
+            {
+                if (Url.IsLocalUrl(input.ReturnUrl))
+                    return LocalRedirect(input.ReturnUrl);
+
+                var roles = await signIn.UserManager.GetRolesAsync(account);
+                var controller = roles.Contains("Reviewer") && !roles.Contains("Author") && !roles.Contains("Editor") ? "Intake" : "Desk";
+                return RedirectToAction("Index", controller, new { area = "Editorial" });
+            }
 
             ModelState.AddModelError("", "ورود انجام نشد. مشخصات را بررسی کنید.");
         }

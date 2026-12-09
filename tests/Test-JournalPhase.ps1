@@ -278,31 +278,48 @@ try {
         $tracking = Form '/submit' $anonymous $form $payload
         $track = $tracking.BaseResponse.RequestMessage.RequestUri.AbsolutePath
         Check ($track -match '^/submission/[0-9a-f-]{36}$' -and $tracking.Content -notmatch 'researcher@example.test') 'private submission tracking'
+        $reviewPassword = [Guid]::NewGuid().ToString() + 'Aa!9'
+        $null = Form '/Editorial/Authors/Create' $editor (Page '/Editorial/Authors/Create' $editor) @{
+            UserName='phase-reviewer'; DisplayName='Phase Reviewer'; Password=$reviewPassword; Role='Reviewer'
+        }
+        $reviewSession=[Microsoft.PowerShell.Commands.WebRequestSession]::new()
+        $reviewLogin=Form '/account/login' $reviewSession (Page '/account/login' $reviewSession) @{UserName='phase-reviewer';Password=$reviewPassword}
+        Check ($reviewLogin.BaseResponse.RequestMessage.RequestUri.AbsolutePath -eq '/Editorial/Intake') 'independent reviewer opens review queue'
+        Check ((Page '/Editorial/Desk/Create' $reviewSession).StatusCode -eq 403 -and (Page '/Editorial/Authors' $reviewSession).StatusCode -eq 403) 'reviewer cannot create publications or manage team'
+        $due = (Get-Date).AddDays(3).ToString('yyyy-MM-dd')
+        $past = (Get-Date).AddDays(-3).ToString('yyyy-MM-dd')
         $review='/Editorial/Intake/Submission/1'
         Check ((Page $review $author).StatusCode -eq 404) 'unassigned writer cannot view manuscript'
         $reviewPage=Page $review $editor
-        $reviewer=[regex]::Match($reviewPage.Content, '<option value="([^"]+)">check-author</option>').Groups[1].Value
+        $reviewer=[regex]::Match($reviewPage.Content, '<option value="([^"]+)">Phase Reviewer</option>').Groups[1].Value
         Check ($reviewer.Length -gt 0) 'editor can choose reviewer'
-        $null=Form '/Editorial/Intake/Assign/1' $editor $reviewPage @{reviewer=$reviewer}
-        $assigned=Page $review $author
+        Check ($reviewPage.Content -notmatch '>check-author</option>') 'regular authors are absent from new assignments'
+        $null=Form '/Editorial/Intake/Assign/1' $editor $reviewPage @{Reviewer=$reviewer;DueOn=$past}
+        Check ((Page $review $reviewSession).StatusCode -eq 404) 'expired deadline cannot be assigned'
+        $null=Form '/Editorial/Intake/Assign/1' $editor $reviewPage @{Reviewer=$reviewer;DueOn=$due}
+        $assigned=Page $review $reviewSession
+        Check ($assigned.Content.Contains($due)) 'assigned reviewer sees deadline'
+        sqlcmd -S localhost -E -C -d $db -Q "UPDATE DeskSubmissions SET ReviewDueOn='$past' WHERE Id=1;" -b
+        Check ((Page '/Editorial/Intake' $reviewSession).Content -match 'class="text-danger"') 'overdue assignment is marked in the queue'
+        $null=Form '/Editorial/Intake/Assign/1' $editor (Page $review $editor) @{Reviewer=$reviewer;DueOn=$due}
         Check ($assigned.Content -match 'Initial manuscript' -and $assigned.Content -notmatch 'researcher@example.test') 'assigned reviewer sees manuscript without contact email'
         Check ((Page $review $newSession).StatusCode -eq 404) 'other writer cannot see assigned manuscript'
-        $null=Form '/Editorial/Intake/Review/1' $author $assigned @{Recommendation='Revise';Note='Clarify the method'}
+        $null=Form '/Editorial/Intake/Review/1' $reviewSession $assigned @{Recommendation='Revise';Note='Clarify the method'}
         $null=Form '/Editorial/Intake/RequestRevision/1' $editor (Page $review $editor) @{Note='Please clarify your method'}
         $revision=Page $track $anonymous
         Check ($revision.Content -match 'Please clarify your method' -and $revision.Content -match 'name="References"') 'tracking offers resubmission'
         $null=Form "$track/revise" $anonymous $revision @{Title=$payload.Title;Summary=$payload.Summary;Body='Uncommon searchable words in manuscript';References=$payload.References}
-        Check ((Page $review $author).StatusCode -eq 404) 'revision returns to editorial queue'
+        Check ((Page $review $reviewSession).StatusCode -eq 404) 'revision returns to editorial queue'
         $history = Page $review $editor
-        Check ($history.Content -match 'id="round-history"' -and $history.Content -match 'Initial manuscript body' -and $history.Content -match 'Clarify the method' -and $history.Content -match 'Please clarify your method' -and $history.Content -match 'check-author') 'editor sees previous manuscript, reviewer and decision'
+        Check ($history.Content -match 'id="round-history"' -and $history.Content -match 'Initial manuscript body' -and $history.Content -match 'Clarify the method' -and $history.Content -match 'Please clarify your method' -and $history.Content -match 'Phase Reviewer') 'editor sees previous manuscript, reviewer and decision'
         Check ($history.Content -match 'Uncommon searchable words in manuscript' -and $history.Content -match 'Citation one') 'previous and current versions coexist'
         Check ((Page $track $anonymous).Content -notmatch 'Initial manuscript body|Clarify the method|round-history') 'private history is hidden from tracking visitors'
         $null = Form "$track/revise" $anonymous $revision @{Title='Duplicate revision';Summary='Test';Body='Test'}
         $afterRepeat = Page $review $editor
         Check (([regex]::Matches($afterRepeat.Content, '<details class="listed">')).Count -eq 1 -and $afterRepeat.Content -notmatch 'Duplicate revision') 'retry cannot overwrite or duplicate round history'
-        $null=Form '/Editorial/Intake/Assign/1' $editor (Page $review $editor) @{reviewer=$reviewer}
-        Check ((Page $review $author).Content -notmatch 'round-history|Initial manuscript body') 'assigned reviewer sees only current round'
-        $null=Form '/Editorial/Intake/Review/1' $author (Page $review $author) @{Recommendation='Accept';Note='Method is now clear'}
+        $null=Form '/Editorial/Intake/Assign/1' $editor (Page $review $editor) @{Reviewer=$reviewer;DueOn=$due}
+        Check ((Page $review $reviewSession).Content -notmatch 'round-history|Initial manuscript body') 'assigned reviewer sees only current round'
+        $null=Form '/Editorial/Intake/Review/1' $reviewSession (Page $review $reviewSession) @{Recommendation='Accept';Note='Method is now clear'}
         $null=Form '/Editorial/Desk/CreateIssue' $editor (Page '/Editorial/Desk/CreateIssue' $editor) @{Number=3;Title='Peer Reviewed Issue'}
         $null=Form '/Editorial/Intake/Decide/1' $editor (Page $review $editor) @{Accept='true';IssueId=3;Note='Accepted for the next issue'}
         Check ((Page $track $anonymous).Content -match 'Accepted for the next issue') 'tracking shows acceptance'
@@ -330,7 +347,7 @@ try {
         Check (([regex]::Matches((Page $deskNextUrl $editor).Content, '<article class="desk-row">')).Count -eq 2) 'desk next page has the remaining two matches'
         Check ((Page "/Editorial?q=Peer&author=$queueAuthor" $author).Content -notmatch 'Peer review fixture') 'author queue stays scoped to own work'
         $assigned=Page "/Editorial/Intake?q=Peer&status=Accepted&reviewer=$reviewer" $editor
-        Check ($assigned.Content -match 'Peer review fixture' -and $assigned.Content -match 'check-author') 'intake combines title status and reviewer'
+        Check ($assigned.Content -match 'Peer review fixture' -and $assigned.Content -match 'Phase Reviewer') 'intake combines title status and reviewer'
         Check ((Page '/Editorial/Intake?q=Peer&reviewer=unassigned' $editor).Content -notmatch 'Peer review fixture') 'unassigned filter excludes assigned article'
         foreach ($index in 1..11) {
             $null=Form '/submit' $anonymous (Page '/submit' $anonymous) @{
@@ -344,7 +361,7 @@ try {
         $intakeNextUrl=[Net.WebUtility]::HtmlDecode($intakeNext.Groups[1].Value+$intakeNext.Groups[2].Value)
         Check ($intakeNextUrl -match 'q=Queue' -and $intakeNextUrl -match 'status=Received' -and $intakeNextUrl -match 'reviewer=unassigned' -and $intakeNextUrl -match 'p=2') 'intake pagination preserves all filters'
         Check (([regex]::Matches((Page $intakeNextUrl $editor).Content, '<article class="listed">')).Count -eq 1) 'intake next page has the remaining match'
-        Check ((Page '/Editorial/Intake?q=Queue&reviewer=unassigned' $author).Content -notmatch 'Queue manuscript') 'reviewer cannot enumerate unassigned submissions'
+        Check ((Page '/Editorial/Intake?q=Queue&reviewer=unassigned' $reviewSession).Content -notmatch 'Queue manuscript') 'reviewer cannot enumerate unassigned submissions'
     } finally { if(!$server.HasExited){Stop-Process -Id $server.Id} }
 } finally {
     Pop-Location

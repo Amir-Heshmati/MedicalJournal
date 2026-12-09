@@ -92,4 +92,4 @@ public sealed record DeskPage(QueuePage<EditorialItem> Results, IReadOnlyList<Is
     string UserId, bool IsEditor, DeskFilter Filter, IReadOnlyList<QueuePerson> Authors);
 
 public sealed record SubmissionQueuePage(QueuePage<SubmissionRow> Results, SubmissionFilter Filter,
-    bool IsEditor, IReadOnlyList<AuthorAccount> Reviewers);
+    bool IsEditor, IReadOnlyList<AuthorAccount> Reviewers, DateOnly Today);

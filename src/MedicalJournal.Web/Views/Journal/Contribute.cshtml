@@ -10,7 +10,7 @@
     <p><a class="text-link" asp-action="Submit">ارسال مقاله برای داوری بدون حساب نویسنده</a></p>
     @if (User.Identity?.IsAuthenticated == true)
     {
-        <a class="btn btn-primary" asp-area="Editorial" asp-controller="Desk" asp-action="Index">رفتن به پنل نشریه</a>
+        <a class="btn btn-primary" asp-area="Editorial" asp-controller="@(User.IsInRole("Reviewer") && !User.IsInRole("Author") && !User.IsInRole("Editor") ? "Intake" : "Desk")" asp-action="Index">رفتن به پنل نشریه</a>
     }
     else
     {

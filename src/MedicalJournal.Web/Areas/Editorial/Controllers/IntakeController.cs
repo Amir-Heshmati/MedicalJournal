@@ -9,12 +9,13 @@ using Microsoft.AspNetCore.Mvc;
 namespace MedicalJournal.Web.Areas.Editorial.Controllers;
 
 [Area("Editorial")]
-[Authorize(Roles = "Author,Editor")]
+[Authorize(Roles = "Author,Editor,Reviewer")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class IntakeController(IJournalIntake intake, IAuthorAccounts authors, IEditorialWorkflow workflow) : Controller
+public sealed class IntakeController(IJournalIntake intake, IAuthorAccounts authors, IEditorialWorkflow workflow, TimeProvider clock) : Controller
 {
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
     private bool IsEditor => User.IsInRole("Editor");
+    private DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
 
     [HttpGet]
     public async Task<IActionResult> Index(string? q, SubmissionStatus? status, string? reviewer, int? p, CancellationToken ct)
@@ -26,7 +27,7 @@ public sealed class IntakeController(IJournalIntake intake, IAuthorAccounts auth
 
         var filter = new SubmissionFilter(query, status, IsEditor ? reviewer : null, p ?? 1);
         return View(new SubmissionQueuePage(await intake.SubmissionsAsync(UserId, IsEditor, filter, ct), filter,
-            IsEditor, IsEditor ? await authors.ListAsync(ct) : []));
+            IsEditor, IsEditor ? await authors.ListAsync(ct) : [], Today));
     }
 
     [HttpGet]
@@ -37,18 +38,18 @@ public sealed class IntakeController(IJournalIntake intake, IAuthorAccounts auth
             return NotFound();
 
         var reviewers = IsEditor && item.Status is SubmissionStatus.Received or SubmissionStatus.Assigned
-            ? await authors.ListAsync(ct) : [];
+            ? (await authors.ListAsync(ct)).Where(account => account.IsReviewer && !account.Disabled).ToList() : [];
         var issues = IsEditor && item.Status == SubmissionStatus.Reviewed
             ? await workflow.OpenIssuesAsync(ct) : [];
         var history = IsEditor ? await intake.SubmissionHistoryAsync(id, ct) : [];
-        return View(new SubmissionReviewPage(item, IsEditor, reviewers, issues, history));
+        return View(new SubmissionReviewPage(item, IsEditor, reviewers, issues, history, Today));
     }
 
     [Authorize(Roles = "Editor"), HttpPost]
-    public Task<IActionResult> Assign(int id, string reviewer, CancellationToken ct)
-        => ApplyAsync(id, () => intake.AssignAsync(id, reviewer, ct));
+    public Task<IActionResult> Assign(int id, AssignReviewForm form, CancellationToken ct)
+        => ApplyAsync(id, () => intake.AssignAsync(id, form.Reviewer, form.DueOn!.Value, ct));
 
-    [Authorize(Roles = "Author"), HttpPost]
+    [Authorize(Roles = "Author,Reviewer"), HttpPost]
     public Task<IActionResult> Review(int id, ReviewForm form, CancellationToken ct)
         => ApplyAsync(id, () => intake.ReviewAsync(id, UserId, form.Recommendation, form.Note, ct));
 

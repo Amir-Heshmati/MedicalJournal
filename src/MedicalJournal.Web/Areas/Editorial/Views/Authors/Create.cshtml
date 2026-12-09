@@ -1,14 +1,16 @@
 @model CreateAuthorForm
-@{ ViewData["Title"] = "نویسنده جدید"; }
-<a asp-action="Index">بازگشت به نویسندگان</a>
-<h1 class="mt-3">نویسنده جدید</h1>
+@{ ViewData["Title"] = "عضو جدید"; }
+<a asp-action="Index">بازگشت به اعضا</a>
+<h1 class="mt-3">عضو جدید</h1>
 <form class="editor-form" asp-action="Create" method="post">
     <div asp-validation-summary="All"></div>
+    <label asp-for="Role">نقش حساب</label>
+    <select asp-for="Role" class="form-select"><option value="Author">نویسنده</option><option value="Reviewer">داور</option></select>
     <label asp-for="DisplayName">نام نمایشی در سایت</label>
     <input class="form-control" asp-for="DisplayName" maxlength="120" required>
     <label asp-for="UserName">نام کاربری</label>
     <input class="form-control" asp-for="UserName" maxlength="80" autocomplete="off" dir="ltr" required>
     <label asp-for="Password">رمز عبور اولیه</label>
     <input class="form-control" asp-for="Password" type="password" maxlength="128" autocomplete="new-password" dir="ltr" required>
-    <button class="btn btn-primary" type="submit">ساخت حساب نویسنده</button>
+    <button class="btn btn-primary" type="submit">ساخت حساب</button>
 </form>

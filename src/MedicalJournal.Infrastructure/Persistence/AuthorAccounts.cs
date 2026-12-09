@@ -8,6 +8,7 @@ namespace MedicalJournal.Infrastructure.Persistence;
 public sealed class AuthorAccounts(JournalDbContext db, UserManager<IdentityUser> users) : IAuthorAccounts
 {
     private const string AuthorRole = "Author";
+    private const string ReviewerRole = "Reviewer";
     private const string EditorRole = "Editor";
 
     public async Task<IReadOnlyList<AuthorAccount>> ListAsync(CancellationToken ct)
@@ -20,21 +21,25 @@ public sealed class AuthorAccounts(JournalDbContext db, UserManager<IdentityUser
         => from user in db.Users.AsNoTracking()
            where id == null || user.Id == id
            where db.UserRoles.Any(link => link.UserId == user.Id &&
-               db.Roles.Any(role => role.Id == link.RoleId && role.Name == AuthorRole))
+               db.Roles.Any(role => role.Id == link.RoleId && (role.Name == AuthorRole || role.Name == ReviewerRole)))
            where !db.UserRoles.Any(link => link.UserId == user.Id &&
                db.Roles.Any(role => role.Id == link.RoleId && role.Name == EditorRole))
            join author in db.AuthorProfiles on user.Id equals author.UserId into profiles
            from profile in profiles.DefaultIfEmpty()
            orderby user.UserName
-           select new AuthorAccount(user.Id, user.UserName!, profile.DisplayName, user.LockoutEnd == DateTimeOffset.MaxValue);
+           select new AuthorAccount(user.Id, user.UserName!, profile.DisplayName, user.LockoutEnd == DateTimeOffset.MaxValue,
+               db.UserRoles.Any(link => link.UserId == user.Id && db.Roles.Any(role => role.Id == link.RoleId && role.Name == ReviewerRole)));
 
-    public async Task CreateAsync(string userName, string displayName, string password, CancellationToken ct)
+    public async Task CreateAsync(string userName, string displayName, string password, EditorialAccountRole role, CancellationToken ct)
     {
+        if (!Enum.IsDefined(role))
+            throw new InvalidOperationException("نقش حساب معتبر نیست.");
+
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var user = new IdentityUser(userName.Trim());
         var profile = new AuthorProfile(user.Id, displayName);
         Require(await users.CreateAsync(user, password));
-        Require(await users.AddToRoleAsync(user, AuthorRole));
+        Require(await users.AddToRoleAsync(user, role == EditorialAccountRole.Reviewer ? ReviewerRole : AuthorRole));
         db.AuthorProfiles.Add(profile);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);

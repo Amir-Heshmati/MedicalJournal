@@ -107,6 +107,9 @@ namespace MedicalJournal.Infrastructure.Persistence.Migrations
                     b.Property<string>("References")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateOnly?>("ReviewDueOn")
+                        .HasColumnType("date");
+
                     b.Property<string>("ReviewNote")
                         .HasColumnType("nvarchar(max)");
 
@@ -348,6 +351,9 @@ namespace MedicalJournal.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("References")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateOnly?>("ReviewDueOn")
+                        .HasColumnType("date");
 
                     b.Property<string>("ReviewNote")
                         .HasColumnType("nvarchar(max)");
