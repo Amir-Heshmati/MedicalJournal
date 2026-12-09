@@ -29,6 +29,7 @@ builder.Services.AddScoped<IAuthorAccounts, AuthorAccounts>();
 builder.Services.AddScoped<IJournalIntake, JournalIntake>();
 builder.Services.AddScoped<IEditorialStore, EditorialStore>();
 builder.Services.AddScoped<IEditorialWorkflow, EditorialWorkflow>();
+builder.Services.AddScoped<IEditorialReports, EditorialReports>();
 builder.Services.AddScoped<IPublicationQueries, PublicationQueries>();
 builder.Services.AddScoped<IPublicationPhotos, PublicationPhotos>();
 builder.Services.AddScoped<IIssueFileQueries, IssueFileQueries>();

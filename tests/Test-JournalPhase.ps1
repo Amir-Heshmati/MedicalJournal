@@ -59,6 +59,12 @@ try {
             $response=Form '/account/login' $session (Page '/account/login' $session) @{UserName=$tuple[1];Password=$pass}
             Check ($response.BaseResponse.RequestMessage.RequestUri.AbsolutePath -match 'Editorial') "login $($tuple[1])"
         }
+        $reportPath='/Editorial/Reports'
+        $emptyReport=Page $reportPath $editor
+        Check ($emptyReport.StatusCode -eq 200 -and $emptyReport.Headers['Cache-Control'] -match 'no-store') 'editor can read private non-cached report'
+        Check ($emptyReport.Content -match 'id="report-overdue">0</dd>' -and $emptyReport.Content -match 'id="report-published-issues">0</dd>' -and $emptyReport.Content -match 'صف انتشار زمان‌بندی‌شده خالی است') 'empty report renders zero metrics'
+        Check ((Page $reportPath $anonymous).BaseResponse.RequestMessage.RequestUri.AbsolutePath -eq '/account/login' -and (Page $reportPath $author).StatusCode -eq 403) 'report is restricted to editors'
+        Check ((Page '/Editorial' $editor).Content -match 'href="/Editorial/Reports"' -and (Page '/Editorial' $author).Content -notmatch 'href="/Editorial/Reports"') 'report link is limited to editor desk'
         Check ((Page '/Editorial/Desk/CreateIssue' $author).StatusCode -eq 403) 'author cannot create issue'
         $response=Form '/Editorial/Desk/CreateIssue' $editor (Page '/Editorial/Desk/CreateIssue' $editor) @{Number=1;Title='Medical issue smoke'}
         Check ($response.Content -match 'Medical issue smoke') 'issue creation'
@@ -277,6 +283,8 @@ try {
         Check ((Page '/Editorial/Intake/Messages' $author).StatusCode -eq 403) 'contact access restricted'
         $blockedReply = Form '/Editorial/Intake/Reply/1' $author (Page '/Editorial/Desk' $author) @{Text='Not allowed'}
         Check ($blockedReply.StatusCode -eq 403) 'author cannot reply to contact'
+        $pendingReport=Page $reportPath $editor
+        Check ($pendingReport.Content -match 'id="report-unread">1</dd>' -and $pendingReport.Content -match 'id="report-awaiting-reply">1</dd>' -and $pendingReport.Content -notmatch 'reader@example.test|A private message') 'report aggregates unread and awaiting contact without private content'
         $inbox = Page '/Editorial/Intake/Messages' $editor
         Check ($inbox.Content -match 'Local contact check') 'editor sees public contact submission'
         $read = Form '/Editorial/Intake/MarkRead/1' $editor $inbox @{}
@@ -291,6 +299,8 @@ try {
         Check ($answer.Content -match 'Local reply &lt;strong&gt;fixture&lt;/strong&gt;' -and $answer.Content -notmatch 'در انتظار پاسخ') 'private contact response is available in a fresh session and HTML encoded'
         $duplicateReply = Form '/Editorial/Intake/Reply/1' $editor $inbox @{Text='Replacement reply'}
         Check ([Net.WebUtility]::HtmlDecode($duplicateReply.Content) -match 'قبلا پاسخ ثبت شده است') 'duplicate reply reports an existing response'
+        $answeredReport=Page $reportPath $editor
+        Check ($answeredReport.Content -match 'id="report-unread">0</dd>' -and $answeredReport.Content -match 'id="report-awaiting-reply">0</dd>' -and $answeredReport.Content -match 'id="report-replied">1</dd>') 'report updates when a contact receives an answer'
         $originalAnswer = Page $contactTrack $freshVisitor
         Check ($originalAnswer.Content -match 'Local reply &lt;strong&gt;fixture&lt;/strong&gt;' -and $originalAnswer.Content -notmatch 'Replacement reply') 'duplicate reply preserves original response'
         $form = Page '/submit' $anonymous
@@ -320,6 +330,7 @@ try {
         $assigned=Page $review $reviewSession
         Check ($assigned.Content.Contains($due)) 'assigned reviewer sees deadline'
         sqlcmd -S localhost -E -C -d $db -Q "UPDATE DeskSubmissions SET ReviewDueOn='$past' WHERE Id=1;" -b
+        Check ((Page $reportPath $editor).Content -match 'id="report-overdue">1</dd>' -and (Page $reportPath $reviewSession).StatusCode -eq 403) 'report counts overdue review and excludes reviewer access'
         Check ((Page '/Editorial/Intake' $reviewSession).Content -match 'class="text-danger"') 'overdue assignment is marked in the queue'
         $null=Form '/Editorial/Intake/Assign/1' $editor (Page $review $editor) @{Reviewer=$reviewer;DueOn=$due}
         Check ($assigned.Content -match 'Initial manuscript' -and $assigned.Content -notmatch 'researcher@example.test') 'assigned reviewer sees manuscript without contact email'
@@ -430,6 +441,9 @@ try {
         Check ((Page '/issues/4' $anonymous).StatusCode -eq 404 -and (Page '/read/18' $anonymous).StatusCode -eq 404) 'scheduled issue and article remain private before release'
         $extra = Form '/Editorial/Desk/Create' $author (Page '/Editorial/Desk/Create' $author) $article
         Check ($extra.Content -match 'validation-summary-errors') 'cannot add new drafts to scheduled issue'
+        $scheduledReport=Page $reportPath $editor
+        Check ($scheduledReport.Content -match 'id="report-scheduled-news">1</dd>' -and $scheduledReport.Content -match 'id="report-scheduled-issues">1</dd>' -and $scheduledReport.Content -match 'Scheduled issue fixture' -and $scheduledReport.Content -match 'Archive queue draft 2') 'report counts both release types and links scheduled items'
+        Check ($scheduledReport.Content -match 'href="/issues"' -and $scheduledReport.Content -match 'status=Assigned') 'report links to real archive and filtered queue'
         Stop-Process -Id $server.Id
         $server.WaitForExit()
         sqlcmd -S localhost -E -C -b -I -d $db -Q "UPDATE Publications SET ScheduledAt=DATEADD(minute,-1,SYSDATETIMEOFFSET()) WHERE Id=17 AND ScheduledAt IS NOT NULL; UPDATE Issues SET ScheduledAt=DATEADD(minute,-1,SYSDATETIMEOFFSET()) WHERE Id=4 AND ScheduledAt IS NOT NULL;"
@@ -442,6 +456,8 @@ try {
             } catch [System.Net.Http.HttpRequestException] { }
             Start-Sleep -Milliseconds 300
         }
+        $releasedReport=Page $reportPath $editor
+        Check ($releasedReport.Content -match 'id="report-published-issues">4</dd>' -and $releasedReport.Content -match 'id="report-scheduled-issues">0</dd>' -and $releasedReport.Content -match 'id="report-scheduled-news">0</dd>') 'report reflects completed scheduled releases'
         Check ($released -and (Page '/read/18' $anonymous).StatusCode -eq 200) 'worker releases overdue news and complete issue after restart'
         Check ((Page '/read/16' $anonymous).StatusCode -eq 404) 'cancelled news remains private after worker restart'
         Check ((Page '/news?q=Archive+queue+draft+2' $anonymous).Content -match 'Archive queue draft 2') 'scheduled news appears in public search'
