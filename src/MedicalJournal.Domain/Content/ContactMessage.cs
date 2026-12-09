@@ -11,6 +11,7 @@ public sealed class ContactMessage
         Subject = subject.Trim();
         Body = body.Trim();
         Received = received;
+        TrackingToken = Guid.NewGuid();
     }
 
     public int Id { get; private set; }
@@ -21,5 +22,23 @@ public sealed class ContactMessage
     public DateTimeOffset Received { get; private set; }
     public DateTimeOffset? ReadAt { get; private set; }
 
+    public Guid? TrackingToken { get; private set; }
+    public string? ReplyText { get; private set; }
+    public DateTimeOffset? RepliedAt { get; private set; }
+    public byte[] Version { get; private set; } = [];
+
     public void MarkRead(DateTimeOffset at) => ReadAt ??= at;
+
+    public void Reply(string text, DateTimeOffset at)
+    {
+        if (TrackingToken is null)
+            throw new InvalidOperationException("برای این پیام نشانی پیگیری صادر نشده است.");
+
+        if (RepliedAt.HasValue)
+            throw new InvalidOperationException("برای این پیام قبلا پاسخ ثبت شده است.");
+
+        ReplyText = text.Trim();
+        RepliedAt = at;
+        MarkRead(at);
+    }
 }

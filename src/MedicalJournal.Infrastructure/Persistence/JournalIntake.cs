@@ -64,7 +64,7 @@ public sealed class JournalIntake(JournalDbContext db, IAuthorAccounts authors, 
             throw new InvalidOperationException("مهلت داوری نمی‌تواند قبل از امروز باشد.");
 
         item.Assign(reviewer, dueOn);
-        await SaveReviewAsync(ct);
+        await SaveChangesWithConcurrencyCheckAsync(ct);
     }
 
     public async Task ReviewAsync(int id, string reviewer, ReviewRecommendation recommendation, string note, CancellationToken ct)
@@ -74,21 +74,21 @@ public sealed class JournalIntake(JournalDbContext db, IAuthorAccounts authors, 
             throw new KeyNotFoundException();
 
         item.Review(reviewer, recommendation, note, clock.GetUtcNow());
-        await SaveReviewAsync(ct);
+        await SaveChangesWithConcurrencyCheckAsync(ct);
     }
 
     public async Task RequestRevisionAsync(int id, string note, CancellationToken ct)
     {
         var item = await FindAsync(id, ct);
         item.RequestRevision(note, clock.GetUtcNow());
-        await SaveReviewAsync(ct);
+        await SaveChangesWithConcurrencyCheckAsync(ct);
     }
 
     public async Task ResubmitAsync(Guid token, string title, string summary, string body, string? references, CancellationToken ct)
     {
         var item = await db.DeskSubmissions.SingleOrDefaultAsync(x => x.Token == token, ct) ?? throw new KeyNotFoundException();
         db.SubmissionRounds.Add(item.Resubmit(title, summary, body, references, clock.GetUtcNow()));
-        await SaveReviewAsync(ct);
+        await SaveChangesWithConcurrencyCheckAsync(ct);
     }
 
     public async Task DecideAsync(int id, bool accept, int? issueId, string note, string editorId, CancellationToken ct)
@@ -107,14 +107,30 @@ public sealed class JournalIntake(JournalDbContext db, IAuthorAccounts authors, 
             db.Publications.Add(draft);
         }
 
-        await SaveReviewAsync(ct);
+        await SaveChangesWithConcurrencyCheckAsync(ct);
         await transaction.CommitAsync(ct);
     }
 
-    public async Task ContactAsync(string name, string email, string subject, string body, CancellationToken ct)
+    public async Task<Guid> ContactAsync(string name, string email, string subject, string body, CancellationToken ct)
     {
-        db.ContactMessages.Add(new ContactMessage(name, email, subject, body, clock.GetUtcNow()));
+        var message = new ContactMessage(name, email, subject, body, clock.GetUtcNow());
+        db.ContactMessages.Add(message);
         await db.SaveChangesAsync(ct);
+        return message.TrackingToken!.Value;
+    }
+
+    public Task<ContactTracking?> TrackContactAsync(Guid token, CancellationToken ct)
+        => db.ContactMessages.AsNoTracking().Where(x => x.TrackingToken == token)
+            .Select(x => new ContactTracking(x.Subject, x.Received, x.ReplyText, x.RepliedAt)).SingleOrDefaultAsync(ct);
+
+    public Task<int> UnreadContactsAsync(CancellationToken ct)
+        => db.ContactMessages.CountAsync(x => x.ReadAt == null, ct);
+
+    public async Task ReplyToContactAsync(int id, string reply, CancellationToken ct)
+    {
+        var item = await db.ContactMessages.FindAsync([id], ct) ?? throw new KeyNotFoundException();
+        item.Reply(reply, clock.GetUtcNow());
+        await SaveChangesWithConcurrencyCheckAsync(ct);
     }
 
     public async Task<IReadOnlyList<ContactMessage>> MessagesAsync(CancellationToken ct)
@@ -123,15 +139,18 @@ public sealed class JournalIntake(JournalDbContext db, IAuthorAccounts authors, 
 
     public async Task MarkReadAsync(int id, CancellationToken ct)
     {
-        var item = await db.ContactMessages.FindAsync([id], ct) ?? throw new KeyNotFoundException();
-        item.MarkRead(clock.GetUtcNow());
-        await db.SaveChangesAsync(ct);
+        var now = clock.GetUtcNow();
+        var message = db.ContactMessages.Where(x => x.Id == id);
+        var updated = await message.Where(x => x.ReadAt == null)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.ReadAt, now), ct);
+        if (updated == 0 && !await message.AnyAsync(ct))
+            throw new KeyNotFoundException();
     }
 
     private async Task<DeskSubmission> FindAsync(int id, CancellationToken ct)
         => await db.DeskSubmissions.FindAsync([id], ct) ?? throw new KeyNotFoundException();
 
-    private async Task SaveReviewAsync(CancellationToken ct)
+    private async Task SaveChangesWithConcurrencyCheckAsync(CancellationToken ct)
     {
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException) { throw new InvalidOperationException("وضعیت تغییر کرده است. صفحه را دوباره باز کنید."); }

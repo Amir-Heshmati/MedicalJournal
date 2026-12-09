@@ -19,6 +19,10 @@ public sealed class JournalDbContext(DbContextOptions<JournalDbContext> options)
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        var contact = builder.Entity<ContactMessage>();
+        contact.HasIndex(x => x.TrackingToken).IsUnique();
+        contact.Property(x => x.ReplyText).HasMaxLength(4000);
+        contact.Property(x => x.Version).IsRowVersion();
         var submission = builder.Entity<DeskSubmission>();
         submission.HasIndex(x => x.Token).IsUnique();
         submission.HasIndex(x => x.ReviewerId);

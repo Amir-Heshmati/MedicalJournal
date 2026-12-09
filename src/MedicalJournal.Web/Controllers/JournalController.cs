@@ -21,9 +21,16 @@ public sealed class JournalController(IJournalIntake intake, IPublicationQueries
         if (!ModelState.IsValid)
             return View(form);
 
-        await intake.ContactAsync(form.Name, form.Email, form.Subject, form.Body, ct);
-        TempData["ContactSaved"] = true;
-        return RedirectToAction(nameof(Contact));
+        var token = await intake.ContactAsync(form.Name, form.Email, form.Subject, form.Body, ct);
+        return RedirectToAction(nameof(TrackContact), new { token });
+    }
+
+    [HttpGet("/contact/track/{token:guid}"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> TrackContact(Guid token, CancellationToken ct)
+    {
+        Response.Headers["Referrer-Policy"] = "no-referrer";
+        var result = await intake.TrackContactAsync(token, ct);
+        return result is null ? NotFound() : View(result);
     }
 
     [HttpGet("/submit")]

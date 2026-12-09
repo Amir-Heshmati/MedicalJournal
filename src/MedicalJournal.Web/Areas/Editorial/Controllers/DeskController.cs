@@ -9,7 +9,7 @@ namespace MedicalJournal.Web.Areas.Editorial.Controllers;
 
 [Area("Editorial")]
 [Authorize(Roles = "Author,Editor")]
-public sealed class DeskController(IEditorialWorkflow workflow) : Controller
+public sealed class DeskController(IEditorialWorkflow workflow, IJournalIntake intake) : Controller
 {
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
     private bool IsEditor => User.IsInRole("Editor");
@@ -22,6 +22,9 @@ public sealed class DeskController(IEditorialWorkflow workflow) : Controller
         if (!ModelState.IsValid || query?.Length > 160 || author?.Length > 450 ||
             status is { } selected && !Enum.IsDefined(selected))
             return BadRequest();
+
+        if (IsEditor)
+            ViewData["UnreadContacts"] = await intake.UnreadContactsAsync(ct);
 
         var filter = new DeskFilter(query, status, IsEditor ? author : null, p ?? 1);
         return View(new DeskPage(await workflow.DeskAsync(UserId, IsEditor, filter, ct),

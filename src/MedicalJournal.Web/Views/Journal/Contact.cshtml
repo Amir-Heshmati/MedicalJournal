@@ -1,10 +1,7 @@
 @model MedicalJournal.Web.ViewModels.ContactForm
 @{ ViewData["Title"] = "تماس با نشریه"; }
 <h1>تماس با نشریه</h1>
-@if (TempData["ContactSaved"] is true)
-{
-    <p class="alert alert-success" role="status">پیام برای تیم نشریه ثبت شد.</p>
-}
+<p>پس از ارسال، نشانی خصوصی پیگیری را نگه دارید تا پاسخ را در همین سایت ببینید.</p>
 <form asp-action="Contact" method="post" class="editor-form">
     <div asp-validation-summary="All"></div>
     <label asp-for="Name">نام</label><input asp-for="Name" class="form-control" maxlength="120" required>

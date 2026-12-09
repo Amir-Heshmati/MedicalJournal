@@ -109,3 +109,9 @@ public static class SubmissionLabels
         _ => throw new ArgumentOutOfRangeException(nameof(recommendation))
     };
 }
+
+public sealed class ContactReplyForm
+{
+    [Required, StringLength(4000)]
+    public string Text { get; set; } = "";
+}

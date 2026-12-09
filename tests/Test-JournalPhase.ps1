@@ -267,12 +267,32 @@ try {
         Check ((Page '/read/14' $anonymous).Content -match 'href="/issues/2"') 'article links back to its issue'
         Check ((Page '/issues' $anonymous).Content -match '<time datetime=') 'issue archive shows release dates'
         $contact = Page '/contact' $anonymous
-        $null = Form '/contact' $anonymous $contact @{Name='Test reader';Email='reader@example.test';Subject='Local contact check';Body='A private message'}
+        $contactReceipt = Form '/contact' $anonymous $contact @{Name='Test reader';Email='reader@example.test';Subject='Local contact check';Body='A private message'}
+        $contactTrack = $contactReceipt.BaseResponse.RequestMessage.RequestUri.AbsolutePath
+        Check ($contactTrack -match '^/contact/track/[0-9a-f-]{36}$') 'contact gives private tracking URL'
+        Check ($contactReceipt.Content -match 'در انتظار پاسخ' -and $contactReceipt.Content -notmatch 'reader@example.test|A private message') 'private receipt shows waiting status and omits contact details'
+        Check ($contactReceipt.Headers['Cache-Control'] -match 'no-store' -and $contactReceipt.Headers['Referrer-Policy'] -eq 'no-referrer') 'tracking prevents caching and referrer leakage'
+        Check ((Page "/contact/track/$([guid]::NewGuid())" $anonymous).StatusCode -eq 404) 'unknown contact token rejected'
+        Check ((Page '/Editorial/Desk' $editor).Content -match 'badge text-bg-primary">1 خوانده‌نشده') 'editor sees local unread notification'
         Check ((Page '/Editorial/Intake/Messages' $author).StatusCode -eq 403) 'contact access restricted'
+        $blockedReply = Form '/Editorial/Intake/Reply/1' $author (Page '/Editorial/Desk' $author) @{Text='Not allowed'}
+        Check ($blockedReply.StatusCode -eq 403) 'author cannot reply to contact'
         $inbox = Page '/Editorial/Intake/Messages' $editor
         Check ($inbox.Content -match 'Local contact check') 'editor sees public contact submission'
         $read = Form '/Editorial/Intake/MarkRead/1' $editor $inbox @{}
         Check ($read.Content -notmatch 'action="/Editorial/Intake/MarkRead/1"') 'message marked read'
+        Check ((Page '/Editorial/Desk' $editor).Content -notmatch 'badge text-bg-primary">1 خوانده‌نشده') 'unread indicator clears'
+        $emptyReply = Form '/Editorial/Intake/Reply/1' $editor $read @{Text='   '}
+        Check ($emptyReply.StatusCode -eq 400) 'blank contact reply rejected'
+        $reply = Form '/Editorial/Intake/Reply/1' $editor $read @{Text='Local reply <strong>fixture</strong>'}
+        Check ($reply.Content -match 'Local reply &lt;strong&gt;fixture&lt;/strong&gt;') 'editor sees saved reply'
+        $freshVisitor = [Microsoft.PowerShell.Commands.WebRequestSession]::new()
+        $answer = Page $contactTrack $freshVisitor
+        Check ($answer.Content -match 'Local reply &lt;strong&gt;fixture&lt;/strong&gt;' -and $answer.Content -notmatch 'در انتظار پاسخ') 'private contact response is available in a fresh session and HTML encoded'
+        $duplicateReply = Form '/Editorial/Intake/Reply/1' $editor $inbox @{Text='Replacement reply'}
+        Check ([Net.WebUtility]::HtmlDecode($duplicateReply.Content) -match 'قبلا پاسخ ثبت شده است') 'duplicate reply reports an existing response'
+        $originalAnswer = Page $contactTrack $freshVisitor
+        Check ($originalAnswer.Content -match 'Local reply &lt;strong&gt;fixture&lt;/strong&gt;' -and $originalAnswer.Content -notmatch 'Replacement reply') 'duplicate reply preserves original response'
         $form = Page '/submit' $anonymous
         $payload = @{Name='Independent Researcher';Email='researcher@example.test';Title='Peer review fixture';Summary='Public summary';Body='Initial manuscript body';References="Citation one`nCitation two"}
         $tracking = Form '/submit' $anonymous $form $payload

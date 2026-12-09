@@ -72,6 +72,18 @@ public sealed class IntakeController(IJournalIntake intake, IAuthorAccounts auth
         return RedirectToAction(nameof(Messages));
     }
 
+    [Authorize(Roles = "Editor"), HttpPost, RequestSizeLimit(64 * 1024)]
+    public async Task<IActionResult> Reply(int id, ContactReplyForm form, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest("متن پاسخ را وارد کنید.");
+
+        try { await intake.ReplyToContactAsync(id, form.Text, ct); }
+        catch (KeyNotFoundException) { return NotFound(); }
+        catch (InvalidOperationException ex) { TempData["ContactNotice"] = ex.Message; }
+        return RedirectToAction(nameof(Messages));
+    }
+
     private async Task<IActionResult> ApplyAsync(int id, Func<Task> operation)
     {
         if (!ModelState.IsValid)

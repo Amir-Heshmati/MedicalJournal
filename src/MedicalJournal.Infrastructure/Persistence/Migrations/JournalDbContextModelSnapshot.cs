@@ -63,11 +63,31 @@ namespace MedicalJournal.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("Received")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<DateTimeOffset?>("RepliedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ReplyText")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
                     b.Property<string>("Subject")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<Guid?>("TrackingToken")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("TrackingToken")
+                        .IsUnique()
+                        .HasFilter("[TrackingToken] IS NOT NULL");
 
                     b.ToTable("ContactMessages");
                 });

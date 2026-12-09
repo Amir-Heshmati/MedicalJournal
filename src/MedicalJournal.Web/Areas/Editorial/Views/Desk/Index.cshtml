@@ -20,7 +20,13 @@
     @if (Model.IsEditor)
     {
         <a class="btn btn-outline-secondary" asp-controller="Issues" asp-action="CreateIssue">شماره جدید</a>
-        <a class="btn btn-outline-secondary" asp-controller="Intake" asp-action="Messages">پیام‌های تماس</a>
+        <a class="btn btn-outline-secondary" asp-controller="Intake" asp-action="Messages">
+            پیام‌های تماس
+            @if (ViewData["UnreadContacts"] is int unread && unread > 0)
+            {
+                <span class="badge text-bg-primary">@unread خوانده‌نشده</span>
+            }
+        </a>
         <a class="btn btn-outline-secondary" asp-controller="Authors" asp-action="Index">مدیریت نویسندگان و داورها</a>
     }
 </div>
