@@ -94,3 +94,32 @@ pwsh -NoProfile -File ./tests/Test-JournalPhase.ps1
 - در پنل سردبیر، «گزارش وضعیت» آمار محتوا، صف داوری، موعدهای انتشار و وضعیت پیام‌ها را نشان می‌دهد.
 
 برای آزمون گردش کامل، اسکریپت `tests/Test-JournalPhase.ps1` را اجرا کنید. پس از آماده‌سازی دیتابیس با `--initialize`، صفحات عمومی و پنل روی همان میزبان محلی در دسترس‌اند.
+
+## پشتیبان‌گیری و بازیابی محلی
+
+از ریشه پروژه در PowerShell 7، با حساب ویندوزی که مجوز Backup و Restore در SQL Server محلی دارد، اجرا کنید. فایل کامل شامل داده‌های نشریه، حساب‌ها، عکس‌ها و PDFهاست. فایل را در محل خصوصی نگه دارید.
+
+```powershell
+$backup = ./scripts/JournalDatabase.ps1 -BackupDatabase MedicalJournal
+$backup.Path
+$restored = ./scripts/JournalDatabase.ps1 -RestoreFrom $backup.Path
+$restored.Database
+```
+
+نسخه آزمایشی و ارائه نام پایگاه جداگانه دارند. برای گرفتن پشتیبان از آن‌ها، `MedicalJournal_Demo` یا `MedicalJournal_Presentation` را به `-BackupDatabase` بدهید. مسیر پیش‌فرض فایل همان پوشه Backup نمونه SQL Server است. برای مسیر سفارشی، پوشه محلی موجود و قابل نوشتن برای سرویس SQL Server را با `-BackupDirectory` تعیین کنید. پس از پایان، PowerShell مسیر فایل تاییدشده را نشان می‌دهد.
+
+اسکریپت پس از تهیه فایل آن را با `RESTORE VERIFYONLY` و checksum بررسی می‌کند. بازیابی پایگاه تازه‌ای با پیشوند `MedicalJournal_Restore_` می‌سازد، از جایگزینی پایگاه موجود جلوگیری می‌کند و `DBCC CHECKDB` را اجرا می‌کند. در صورت نیاز می‌توانید نام مقصد تازه‌ای با همین پیشوند در `-TargetDatabase` تعیین کنید. اگر بررسی بازیابی خطا داد، نسخه فعلی سایت را روی پایگاه جاری نگه دارید و خروجی SQL Server را بررسی کنید.
+
+برای بازبینی نسخه بازیابی‌شده، یک نمونه برنامه با پورت محلی آزاد و رشته اتصال مربوط به پایگاه بازگردانی‌شده اجرا کنید. در زمان راه‌اندازی، موارد زمان‌بندی‌شده‌ای که موعدشان گذشته است در همان پایگاه بازگردانی‌شده منتشر می‌شوند. تنظیمات بیرون از پایگاه و نشست‌های مرورگر را جداگانه در نظر بگیرید. اگر قرار است سایت از نسخه بازیابی استفاده کند، بعد از تایید آن، رشته اتصال نمونه اصلی را تغییر دهید و برنامه را دوباره راه‌اندازی کنید.
+
+```powershell
+$env:ConnectionStrings__Journal = "Server=localhost;Database=$($restored.Database);Integrated Security=True;TrustServerCertificate=True"
+$env:LocalPort = '5055'
+dotnet run --project src/MedicalJournal.Web --no-launch-profile
+```
+
+آزمون بازیابی با داده موقت، ورود سردبیر، سابقه داوری، پاسخ تماس و برابری بایت‌های عکس و PDF را پس از بازگردانی بررسی می‌کند.
+
+```powershell
+pwsh -NoProfile -File ./tests/Test-JournalPhase.ps1 -VerifyRecovery
+```

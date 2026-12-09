@@ -1,7 +1,8 @@
 #Requires -Version 7.0
 param(
     [ValidateRange(1024, 65535)]
-    [int]$Port = 5189
+    [int]$Port = 5189,
+    [switch]$VerifyRecovery
 )
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$true
@@ -10,6 +11,8 @@ $root = Split-Path -Parent $PSScriptRoot
 $env:DOTNET_CLI_HOME = Join-Path $root '.cli'
 if (!$env:NUGET_PACKAGES) { $env:NUGET_PACKAGES = Join-Path $root '.cli/packages' }
 $db='MedicalJournal_Check_'+[guid]::NewGuid().ToString('N')
+$restoreTestDatabase = 'MedicalJournal_Restore_Check_' + [guid]::NewGuid().ToString('N')
+$recoveryBackup = $null
 $env:ConnectionStrings__Journal="Server=localhost;Database=$db;Integrated Security=True;TrustServerCertificate=True"
 $env:Setup__Author__User='check-author'
 $env:Setup__Editor__User='check-editor'
@@ -461,9 +464,58 @@ try {
         Check ($released -and (Page '/read/18' $anonymous).StatusCode -eq 200) 'worker releases overdue news and complete issue after restart'
         Check ((Page '/read/16' $anonymous).StatusCode -eq 404) 'cancelled news remains private after worker restart'
         Check ((Page '/news?q=Archive+queue+draft+2' $anonymous).Content -match 'Archive queue draft 2') 'scheduled news appears in public search'
+        if ($VerifyRecovery) {
+            $databaseScript=Join-Path $root 'scripts/JournalDatabase.ps1'
+            $recoveryBackup=& $databaseScript -BackupDatabase $db
+            Check ($recoveryBackup.Verified -and $recoveryBackup.Path.EndsWith('.bak')) 'backup checksum verification'
+            $restored=& $databaseScript -RestoreFrom $recoveryBackup.Path -TargetDatabase $restoreTestDatabase
+            Check ($restored.Verified -and $restored.Database -eq $restoreTestDatabase) 'restore and DBCC verification'
+
+            $existingTargetRejected=$false
+            try {
+                $null=& $databaseScript -RestoreFrom $recoveryBackup.Path -TargetDatabase $restoreTestDatabase 2>$null
+            } catch [System.Management.Automation.NativeCommandExitException] {
+                $existingTargetRejected=$true
+            }
+            Check $existingTargetRejected 'restore refuses an existing target'
+
+            $sourcePhoto=Page '/Editorial/Desk/Photo/1' $editor
+            $sourcePdf=Page '/issues/1/pdf' $anonymous
+            Stop-Process -Id $server.Id
+            $server.WaitForExit()
+            $env:ConnectionStrings__Journal="Server=localhost;Database=$restoreTestDatabase;Integrated Security=True;TrustServerCertificate=True"
+            $server=Start-Process dotnet -ArgumentList ('"'+$dll+'"') -PassThru -WindowStyle Hidden -RedirectStandardOutput "$scratch/restored.out" -RedirectStandardError "$scratch/restored.err"
+            $reader=[Microsoft.PowerShell.Commands.WebRequestSession]::new()
+            $copyReady=$false
+            for($attempt=0;$attempt -lt 50;$attempt++){
+                try {
+                    $copyReady=(Page '/' $reader).StatusCode -eq 200
+                    if($copyReady){break}
+                } catch [System.Net.Http.HttpRequestException] { }
+                Start-Sleep -Milliseconds 300
+            }
+            Check $copyReady 'website boots against restored database'
+            $restoredEditor=[Microsoft.PowerShell.Commands.WebRequestSession]::new()
+            $login=Form '/account/login' $restoredEditor (Page '/account/login' $restoredEditor) @{UserName='check-editor';Password=$pass}
+            Check ($login.BaseResponse.RequestMessage.RequestUri.AbsolutePath -eq '/Editorial' -and (Page $reportPath $restoredEditor).StatusCode -eq 200) 'restored Identity account retains editor permissions'
+            Check ((Page $contactTrack $reader).Content -match 'Local reply &lt;strong&gt;fixture&lt;/strong&gt;') 'restored contact tracking and reply'
+            Check ((Page $review $restoredEditor).Content -match 'id="round-history"') 'restored manuscript review history'
+            $restoredPhoto=Page '/Editorial/Desk/Photo/1' $restoredEditor
+            $restoredPdf=Page '/issues/1/pdf' $reader
+            Check ($sourcePhoto.StatusCode -eq 200 -and $restoredPhoto.StatusCode -eq 200 -and
+                [Convert]::ToBase64String($sourcePhoto.RawContentStream.ToArray()) -ceq [Convert]::ToBase64String($restoredPhoto.RawContentStream.ToArray())) 'restored photo matches original bytes'
+            Check ($sourcePdf.StatusCode -eq 200 -and $restoredPdf.StatusCode -eq 200 -and
+                [Convert]::ToBase64String($sourcePdf.RawContentStream.ToArray()) -ceq [Convert]::ToBase64String($restoredPdf.RawContentStream.ToArray())) 'restored PDF matches original bytes'
+        }
     } finally { if(!$server.HasExited){Stop-Process -Id $server.Id} }
 } finally {
     Pop-Location
+    if ($VerifyRecovery -and $restoreTestDatabase -match '\AMedicalJournal_Restore_Check_[a-f0-9]{32}\z') {
+        sqlcmd -S localhost -E -C -b -Q "IF DB_ID(N'$restoreTestDatabase') IS NOT NULL BEGIN ALTER DATABASE [$restoreTestDatabase] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [$restoreTestDatabase]; END;"
+    }
+    if ($recoveryBackup -and (Split-Path -Leaf $recoveryBackup.Path) -like "${db}_*.bak") {
+        Remove-Item -LiteralPath $recoveryBackup.Path
+    }
     if($db -match '^MedicalJournal_Check_[0-9a-f]{32}$'){
         sqlcmd -S localhost -E -C -b -Q "IF DB_ID(N'$db') IS NOT NULL BEGIN ALTER DATABASE [$db] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [$db]; END;"
     }
