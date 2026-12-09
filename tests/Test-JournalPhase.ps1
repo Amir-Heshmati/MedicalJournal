@@ -189,6 +189,34 @@ try {
         Check ((Page '/news?category=PublicHealth' $anonymous).Content -notmatch 'Draft only') 'unpublished category stays hidden'
         Check ((Page '/news?category=999' $anonymous).StatusCode -eq 400) 'invalid category is rejected'
         Check ((Page '/news?q=Archive&category=Research&p=2147483647' $anonymous).Content -match 'Archive lab 5') 'out-of-range page resolves to last page'
+        $management = Page '/Editorial/Desk/ManageNews/1' $editor
+        Check ($management.StatusCode -eq 200 -and $management.Headers['Cache-Control'] -match 'no-store') 'management is private'
+        Check ((Page '/Editorial/Desk/ManageNews/1' $author).StatusCode -eq 403) 'author cannot open published management'
+        $version = [Net.WebUtility]::HtmlDecode([regex]::Match($management.Content, 'name="Version" value="([^"]+)"').Groups[1].Value)
+        Check (![string]::IsNullOrWhiteSpace($version)) 'form carries news version'
+        $review = @{Version=$version;Title='Corrected research report';Summary='Updated archive summary';Body='Updated publication body';Reason='Corrected the report title'}
+        $forbidden = Form '/Editorial/Desk/CorrectNews/1' $author (Page '/Editorial' $author) $review.Clone()
+        Check ($forbidden.StatusCode -eq 403) 'author cannot correct published news'
+        $correction = Form '/Editorial/Desk/CorrectNews/1' $editor $management $review.Clone()
+        Check ($correction.Content -match 'Health news smoke' -and $correction.Content -match 'Corrected the report title') 'correction audit keeps previous title and reason'
+        $corrected = Page '/read/1' $anonymous
+        Check ($corrected.StatusCode -eq 200 -and $corrected.Content -match 'Updated publication body' -and $corrected.Content -match 'Corrected the report title') 'same public URL shows correction and note'
+        Check ((Page '/news?q=Corrected' $anonymous).Content -match 'Corrected research report') 'search finds corrected title'
+        $stale = $review.Clone()
+        $stale.Title = 'Stale correction attempt'
+        $null = Form '/Editorial/Desk/CorrectNews/1' $editor $correction $stale
+        Check ((Page '/read/1' $anonymous).Content -notmatch 'Stale correction attempt') 'stale correction cannot overwrite published news'
+        $pending = Page '/Editorial?status=Draft' $editor
+        Check ($pending.Content -match 'Draft only' -and $pending.Content -notmatch 'Corrected research report') 'desk filter shows only the chosen status'
+        $newVersion = [Net.WebUtility]::HtmlDecode([regex]::Match($correction.Content, 'name="Version" value="([^"]+)"').Groups[1].Value)
+        $withdraw = @{Version=$newVersion;Reason='Internal withdrawal reason'}
+        Check ((Form '/Editorial/Desk/WithdrawNews/1' $author (Page '/Editorial' $author) $withdraw.Clone()).StatusCode -eq 403) 'author cannot withdraw'
+        $withdrawn = Form '/Editorial/Desk/WithdrawNews/1' $editor $correction $withdraw
+        Check ($withdrawn.Content -match 'Internal withdrawal reason' -and $withdrawn.Content -notmatch 'action="/Editorial/Desk/CorrectNews/1"') 'withdrawal preserves private history and closes editing'
+        Check ((Page '/read/1' $anonymous).StatusCode -eq 404 -and (Page '/read/1/photo' $anonymous).StatusCode -eq 404) 'withdrawn story and photo are private'
+        Check ((Page '/news?q=Corrected' $anonymous).Content -notmatch 'Corrected research report') 'withdrawn story disappears from search'
+        Check ((Page '/Editorial?status=Withdrawn' $editor).Content -match 'Corrected research report') 'withdrawn news remains in desk filter'
+        Check ((Page '/issues/1' $anonymous).Content -match 'Second issue article[\s\S]*Issue article smoke') 'issue archive still preserves story order'
     } finally { if(!$server.HasExited){Stop-Process -Id $server.Id} }
 } finally {
     Pop-Location

@@ -9,11 +9,17 @@ public sealed class JournalDbContext(DbContextOptions<JournalDbContext> options)
     : IdentityDbContext<IdentityUser>(options)
 {
     public DbSet<Publication> Publications => Set<Publication>();
+    public DbSet<NewsChange> NewsChanges => Set<NewsChange>();
     public DbSet<Issue> Issues => Set<Issue>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        var newsChange = builder.Entity<NewsChange>();
+        newsChange.Property(x => x.Reason).HasMaxLength(600);
+        newsChange.Property(x => x.EditorId).HasMaxLength(450);
+        newsChange.HasOne<Publication>().WithMany().HasForeignKey(x => x.PublicationId).OnDelete(DeleteBehavior.Restrict);
+        newsChange.HasIndex(x => new { x.PublicationId, x.Kind, x.At });
         var publication = builder.Entity<Publication>();
         publication.Property(x => x.Title).HasMaxLength(180);
         publication.Property(x => x.Summary).HasMaxLength(400);

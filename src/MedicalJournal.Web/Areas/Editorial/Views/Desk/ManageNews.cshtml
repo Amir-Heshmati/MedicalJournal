@@ -1,0 +1,49 @@
+@model PublishedNewsEdit
+@using System.Globalization
+@{ ViewData["Title"] = "مدیریت خبر منتشرشده"; }
+<a asp-action="Index">بازگشت به پنل</a>
+<h1 class="mt-3">@Model.Title</h1>
+@if (TempData["Notice"] is string notice) { <p class="alert alert-info" role="status">@notice</p> }
+@if (Model.Status == PublicationStatus.Published)
+{
+    <h2>اصلاح خبر</h2>
+    <form class="editor-form" asp-action="CorrectNews" asp-route-id="@Model.Id" method="post">
+        <input type="hidden" name="Version" value="@Model.Version">
+        <label for="edit-title">عنوان</label>
+        <input class="form-control" id="edit-title" name="Title" value="@Model.Title" maxlength="180" required>
+        <label for="edit-summary">خلاصه</label>
+        <textarea class="form-control" id="edit-summary" name="Summary" rows="3" maxlength="400" required>@Model.Summary</textarea>
+        <label for="edit-body">متن خبر</label>
+        <textarea class="form-control" id="edit-body" name="Body" rows="12" maxlength="40000" required>@Model.Body</textarea>
+        <label for="correction-note">دلیل اصلاح برای خوانندگان</label>
+        <textarea class="form-control" id="correction-note" name="Reason" rows="2" maxlength="600" required></textarea>
+        <button class="btn btn-primary" type="submit">ثبت اصلاح</button>
+    </form>
+    <h2 class="mt-4">خروج از انتشار</h2>
+    <form class="editor-form" asp-action="WithdrawNews" asp-route-id="@Model.Id" method="post">
+        <input type="hidden" name="Version" value="@Model.Version">
+        <label for="withdraw-note">دلیل داخلی خروج از انتشار</label>
+        <textarea class="form-control" id="withdraw-note" name="Reason" rows="2" maxlength="600" required></textarea>
+        <button class="btn btn-outline-danger" type="submit">خارج کردن خبر از انتشار</button>
+    </form>
+}
+else
+{
+    <p>این خبر از انتشار خارج شده است.</p>
+}
+<h2 class="mt-4">سابقه تغییرات</h2>
+@if (Model.History.Count == 0) { <p>هنوز تغییری ثبت نشده است.</p> }
+@foreach (var entry in Model.History)
+{
+    <article class="listed">
+        <h3>@(entry.Kind == NewsChangeKind.Correction ? "اصلاح خبر" : "خروج از انتشار")</h3>
+        <p>@entry.Reason</p>
+        <p>@entry.Editor · <time datetime="@entry.At.ToString("O")">@entry.At.ToString("d MMMM yyyy، HH:mm", CultureInfo.GetCultureInfo("fa-IR"))</time></p>
+        <details>
+            <summary>نسخه پیش از تغییر</summary>
+            <strong>@entry.PreviousTitle</strong>
+            <p>@entry.PreviousSummary</p>
+            <div class="article-body">@entry.PreviousBody</div>
+        </details>
+    </article>
+}

@@ -7,8 +7,8 @@ namespace MedicalJournal.Infrastructure.Persistence;
 
 public sealed class EditorialStore(JournalDbContext db) : IEditorialStore
 {
-    public async Task<IReadOnlyList<EditorialItem>> DraftsAsync(string user, bool editor, CancellationToken ct)
-        => await db.Publications.AsNoTracking().Where(x => editor || x.AuthorId == user)
+    public async Task<IReadOnlyList<EditorialItem>> DraftsAsync(string user, bool editor, CancellationToken ct, PublicationStatus? status = null)
+        => await db.Publications.AsNoTracking().Where(x => (editor || x.AuthorId == user) && (status == null || x.Status == status))
             .OrderByDescending(x => x.Id)
             .Select(x => new EditorialItem(x.Id, x.Title, x.Kind, x.Status, x.AuthorId, x.ReviewNote, x.PhotoAlt, x.Category)).ToListAsync(ct);
 
@@ -31,6 +31,17 @@ public sealed class EditorialStore(JournalDbContext db) : IEditorialStore
 
     public void Add(Publication publication) => db.Publications.Add(publication);
     public void Add(Issue issue) => db.Issues.Add(issue);
+    public void Add(NewsChange change) => db.NewsChanges.Add(change);
+
+    public async Task<IReadOnlyList<NewsHistoryItem>> NewsHistoryAsync(int id, CancellationToken ct)
+        => await (from change in db.NewsChanges.AsNoTracking()
+                  where change.PublicationId == id
+                  join editor in db.Users on change.EditorId equals editor.Id into editors
+                  from editor in editors.DefaultIfEmpty()
+                  orderby change.At descending, change.Id descending
+                  select new NewsHistoryItem(change.Kind, change.Reason, change.At, editor.UserName ?? change.EditorId,
+                      change.PreviousTitle, change.PreviousSummary, change.PreviousBody)).ToListAsync(ct);
+
 
     public async Task SaveAsync(CancellationToken ct)
     {

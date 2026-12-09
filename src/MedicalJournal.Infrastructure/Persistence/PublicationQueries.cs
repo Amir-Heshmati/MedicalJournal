@@ -34,7 +34,10 @@ public sealed class PublicationQueries(JournalDbContext db) : IPublicationQuerie
 
     public Task<PublicationDetail?> FindAsync(int id, CancellationToken ct)
         => Published.Where(x => x.Id == id)
-            .Select(x => new PublicationDetail(new PublicationItem(x.Id, x.Title, x.Summary, x.Kind, x.PublishedAt, x.PhotoAlt, x.Category), x.Body))
+            .Select(x => new PublicationDetail(new PublicationItem(x.Id, x.Title, x.Summary, x.Kind, x.PublishedAt, x.PhotoAlt, x.Category), x.Body,
+                db.NewsChanges.Where(change => change.PublicationId == x.Id && change.Kind == NewsChangeKind.Correction)
+                    .OrderByDescending(change => change.At).ThenByDescending(change => change.Id)
+                    .Select(change => new PublicCorrection(change.Reason, change.At)).FirstOrDefault()))
             .SingleOrDefaultAsync(ct);
 
     public async Task<IReadOnlyList<IssueItem>> IssuesAsync(CancellationToken ct)

@@ -3,10 +3,13 @@ using MedicalJournal.Domain.Content;
 namespace MedicalJournal.Application.Publishing;
 
 public record PublicationItem(int Id, string Title, string Summary, PublicationKind Kind, DateTimeOffset? PublishedAt, string? PhotoAlt, NewsCategory? Category);
-public record PublicationDetail(PublicationItem Item, string Body);
+public record PublicationDetail(PublicationItem Item, string Body, PublicCorrection? Correction);
 public record IssueItem(int Id, int Number, string Title, DateTimeOffset? PublishedAt, bool HasCover, bool HasPdf);
 public record IssueDetail(IssueItem Issue, IReadOnlyList<PublicationItem> Contents);
 public record EditorialItem(int Id, string Title, PublicationKind Kind, PublicationStatus Status, string AuthorId, string? ReviewNote, string? PhotoAlt, NewsCategory? Category);
+public sealed record PublicCorrection(string Reason, DateTimeOffset At);
+public sealed record NewsHistoryItem(NewsChangeKind Kind, string Reason, DateTimeOffset At, string Editor, string PreviousTitle, string PreviousSummary, string PreviousBody);
+public sealed record PublishedNewsEdit(int Id, string Title, string Summary, string Body, string Version, PublicationStatus Status, IReadOnlyList<NewsHistoryItem> History);
 public record DraftEdit(string Title, string Summary, string Body, PublicationKind Kind, string? PhotoAlt, NewsCategory? Category);
 public record DraftChanges(string Title, string Summary, string Body, PublicationPhoto? Photo, string? PhotoAlt, bool RemovePhoto, NewsCategory? Category);
 public record DraftInput(string Title, string Summary, string Body, PublicationKind Kind, int? IssueId, PublicationPhoto? Photo, NewsCategory? Category);
@@ -29,7 +32,7 @@ public interface IPublicationQueries
 
 public interface IEditorialStore
 {
-    Task<IReadOnlyList<EditorialItem>> DraftsAsync(string user, bool editor, CancellationToken ct);
+    Task<IReadOnlyList<EditorialItem>> DraftsAsync(string user, bool editor, CancellationToken ct, PublicationStatus? status = null);
     Task<IReadOnlyList<IssueItem>> OpenIssuesAsync(CancellationToken ct);
     Task<Publication?> PublicationAsync(int id, CancellationToken ct);
     Task<Issue?> IssueAsync(int id, CancellationToken ct);
@@ -37,21 +40,26 @@ public interface IEditorialStore
     Task<bool> IssueNumberExistsAsync(int number, CancellationToken ct);
     void Add(Publication publication);
     void Add(Issue issue);
+    void Add(NewsChange change);
+    Task<IReadOnlyList<NewsHistoryItem>> NewsHistoryAsync(int id, CancellationToken ct);
     Task SaveAsync(CancellationToken ct);
     Task InTransactionAsync(Func<Task> work, CancellationToken ct);
 }
 
 public interface IEditorialWorkflow
 {
-    Task<IReadOnlyList<EditorialItem>> DraftsAsync(string user, bool editor, CancellationToken ct);
+    Task<IReadOnlyList<EditorialItem>> DraftsAsync(string user, bool editor, CancellationToken ct, PublicationStatus? status = null);
     Task<IReadOnlyList<IssueItem>> OpenIssuesAsync(CancellationToken ct);
     Task<DraftEdit> DraftAsync(int id, string user, CancellationToken ct);
     Task EditDraftAsync(int id, string user, DraftChanges input, CancellationToken ct);
     Task RequestRevisionAsync(int id, string note, CancellationToken ct);
     Task SetIssueFilesAsync(int id, byte[]? cover, byte[]? pdf, CancellationToken ct);
     Task CreateDraftAsync(DraftInput input, string user, CancellationToken ct);
-    Task ChangeAsync(int id, EditorialAction action, string user, bool editor, CancellationToken ct);
+    Task ChangeAsync(int id, EditorialAction action, string user, bool editor, CancellationToken ct, PublicationStatus? status = null);
     Task CreateIssueAsync(int number, string title, CancellationToken ct);
+    Task<PublishedNewsEdit> PublishedNewsAsync(int id, CancellationToken ct);
+    Task CorrectNewsAsync(int id, string version, string title, string summary, string body, string reason, string editorId, CancellationToken ct);
+    Task WithdrawNewsAsync(int id, string version, string reason, string editorId, CancellationToken ct);
     Task<IssuePreview> PreviewIssueAsync(int id, CancellationToken ct);
     Task MoveIssueArticleAsync(int id, int articleId, bool earlier, CancellationToken ct);
     Task PublishIssueAsync(int id, CancellationToken ct);
@@ -59,8 +67,8 @@ public interface IEditorialWorkflow
 
 public sealed class EditorialWorkflow(IEditorialStore store, TimeProvider clock) : IEditorialWorkflow
 {
-    public Task<IReadOnlyList<EditorialItem>> DraftsAsync(string user, bool editor, CancellationToken ct)
-        => store.DraftsAsync(user, editor, ct);
+    public Task<IReadOnlyList<EditorialItem>> DraftsAsync(string user, bool editor, CancellationToken ct, PublicationStatus? status = null)
+        => store.DraftsAsync(user, editor, ct, status);
 
     public Task<IReadOnlyList<IssueItem>> OpenIssuesAsync(CancellationToken ct) => store.OpenIssuesAsync(ct);
 
@@ -127,7 +135,7 @@ public sealed class EditorialWorkflow(IEditorialStore store, TimeProvider clock)
             await store.SaveAsync(ct);
         }, ct);
 
-    public async Task ChangeAsync(int id, EditorialAction action, string user, bool editor, CancellationToken ct)
+    public async Task ChangeAsync(int id, EditorialAction action, string user, bool editor, CancellationToken ct, PublicationStatus? status = null)
     {
         var item = await store.PublicationAsync(id, ct) ?? throw new KeyNotFoundException();
         switch (action)
@@ -157,6 +165,39 @@ public sealed class EditorialWorkflow(IEditorialStore store, TimeProvider clock)
             store.Add(new Issue(number, title));
             await store.SaveAsync(ct);
         }, ct);
+
+    public async Task<PublishedNewsEdit> PublishedNewsAsync(int id, CancellationToken ct)
+    {
+        var item = await store.PublicationAsync(id, ct) ?? throw new KeyNotFoundException();
+        if (item.Kind != PublicationKind.News || item.Status is not (PublicationStatus.Published or PublicationStatus.Withdrawn))
+            throw new KeyNotFoundException();
+
+        return new PublishedNewsEdit(item.Id, item.Title, item.Summary, item.Body,
+            Convert.ToBase64String(item.Version), item.Status, await store.NewsHistoryAsync(id, ct));
+    }
+
+    public async Task CorrectNewsAsync(int id, string version, string title, string summary, string body, string reason, string editorId, CancellationToken ct)
+    {
+        var item = await LoadForChangeAsync(id, version, ct);
+        store.Add(item.Correct(title, summary, body, reason, editorId, clock.GetUtcNow()));
+        await store.SaveAsync(ct);
+    }
+
+    public async Task WithdrawNewsAsync(int id, string version, string reason, string editorId, CancellationToken ct)
+    {
+        var item = await LoadForChangeAsync(id, version, ct);
+        store.Add(item.Withdraw(reason, editorId, clock.GetUtcNow()));
+        await store.SaveAsync(ct);
+    }
+
+    private async Task<Publication> LoadForChangeAsync(int id, string version, CancellationToken ct)
+    {
+        var item = await store.PublicationAsync(id, ct) ?? throw new KeyNotFoundException();
+        item.EnsurePublishedNews();
+        if (version != Convert.ToBase64String(item.Version))
+            throw new InvalidOperationException("خبر تغییر کرده است. صفحه را دوباره باز کنید.");
+        return item;
+    }
 
     public async Task<IssuePreview> PreviewIssueAsync(int id, CancellationToken ct)
     {

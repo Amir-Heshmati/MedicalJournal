@@ -85,4 +85,4 @@ public sealed class RevisionForm
     public string Note { get; set; } = "";
 }
 
-public record DeskPage(IReadOnlyList<EditorialItem> Items, IReadOnlyList<IssueItem> Issues, string UserId, bool IsEditor);
+public record DeskPage(IReadOnlyList<EditorialItem> Items, IReadOnlyList<IssueItem> Issues, string UserId, bool IsEditor, PublicationStatus? Status);

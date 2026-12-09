@@ -1,5 +1,16 @@
 @model DeskPage
 @using MedicalJournal.Web.ViewModels
+@functions {
+    private static string StatusLabel(PublicationStatus status) => status switch
+    {
+        PublicationStatus.Draft => "پیش‌نویس",
+        PublicationStatus.InReview => "در حال بازبینی",
+        PublicationStatus.Approved => "تاییدشده",
+        PublicationStatus.Published => "منتشرشده",
+        PublicationStatus.Withdrawn => "خارج از انتشار",
+        _ => "نامشخص"
+    };
+}
 @{ ViewData["Title"] = "پنل تیم نشریه"; }
 <h1>پنل تیم نشریه</h1>
 @if (TempData["Notice"] is string notice) { <p class="alert alert-warning" role="status">@notice</p> }
@@ -8,7 +19,18 @@
     @if (Model.IsEditor) { <a class="btn btn-outline-secondary" asp-action="CreateIssue">شماره جدید</a> }
 </div>
 <h2>محتوا</h2>
-@if (Model.Items.Count == 0) { <p>هنوز پیش‌نویسی ثبت نشده است.</p> }
+<form asp-action="Index" method="get" class="editor-form mb-3">
+    <label for="status">وضعیت محتوا</label>
+    <select name="status" id="status" class="form-select">
+        <option value="">همه وضعیت‌ها</option>
+        @foreach (var status in Enum.GetValues<PublicationStatus>())
+        {
+            <option value="@status" selected="@(Model.Status == status)">@StatusLabel(status)</option>
+        }
+    </select>
+    <button class="btn btn-outline-secondary" type="submit">اعمال فیلتر</button>
+</form>
+@if (Model.Items.Count == 0) { <p>محتوایی با این وضعیت پیدا نشد.</p> }
 @foreach (var item in Model.Items)
 {
     <article class="desk-row">
@@ -20,12 +42,13 @@
                 <img class="editor-photo" src="@Url.Action("Photo", new { id = item.Id })" alt="@alt" loading="lazy">
             }
             @if (item.ReviewNote is { } note) { <p>نظر سردبیر: @note</p> }
-            <div>@(item.Kind == PublicationKind.News ? "خبر" : "مطلب") · @(item.Status switch {
-                PublicationStatus.Draft => "پیش‌نویس", PublicationStatus.InReview => "در حال بازبینی",
-                PublicationStatus.Approved => "تاییدشده", _ => "منتشرشده"
-            })</div>
+            <div>@(item.Kind == PublicationKind.News ? "خبر" : "مطلب") · @StatusLabel(item.Status)</div>
         </div>
         <div class="desk-actions">
+        @if (Model.IsEditor && item.Kind == PublicationKind.News && item.Status is PublicationStatus.Published or PublicationStatus.Withdrawn)
+        {
+            <a asp-action="ManageNews" asp-route-id="@item.Id">مدیریت خبر و سابقه تغییرات</a>
+        }
         @if (item.Status == PublicationStatus.Draft && item.AuthorId == Model.UserId)
         {
             <a asp-action="Edit" asp-route-id="@item.Id">ویرایش پیش‌نویس</a>

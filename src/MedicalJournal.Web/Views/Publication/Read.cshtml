@@ -20,5 +20,13 @@
     {
         <img class="story-photo" src="@Url.Action("Photo", new { id = Model.Item.Id })" alt="@alt">
     }
+    @if (Model.Correction is { } correction)
+    {
+        <aside class="alert alert-light border mt-3" aria-label="یادداشت اصلاح">
+            <strong>اصلاح شد</strong>
+            <time datetime="@correction.At.ToString("O")">@correction.At.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("fa-IR"))</time>
+            <p class="mb-0">@correction.Reason</p>
+        </aside>
+    }
     <div class="article-body">@Model.Body</div>
 </article>

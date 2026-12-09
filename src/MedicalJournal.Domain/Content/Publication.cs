@@ -1,7 +1,7 @@
 namespace MedicalJournal.Domain.Content;
 
 public enum PublicationKind { News, Article }
-public enum PublicationStatus { Draft, InReview, Approved, Published }
+public enum PublicationStatus { Draft, InReview, Approved, Published, Withdrawn }
 
 public sealed class Publication
 {
@@ -112,6 +112,33 @@ public sealed class Publication
     public int? IssueId { get; private set; }
     public DateTimeOffset? PublishedAt { get; private set; }
     public byte[] Version { get; private set; } = [];
+
+    public NewsChange Correct(string title, string summary, string body, string reason, string editorId, DateTimeOffset at)
+    {
+        EnsurePublishedNews();
+        if (Title == title.Trim() && Summary == summary.Trim() && Body == body.Trim())
+            throw new InvalidOperationException("برای ثبت اصلاح، بخشی از متن خبر را تغییر دهید.");
+
+        var change = new NewsChange(this, NewsChangeKind.Correction, reason, editorId, at);
+        Title = title.Trim();
+        Summary = summary.Trim();
+        Body = body.Trim();
+        return change;
+    }
+
+    public NewsChange Withdraw(string reason, string editorId, DateTimeOffset at)
+    {
+        EnsurePublishedNews();
+        var change = new NewsChange(this, NewsChangeKind.Withdrawal, reason, editorId, at);
+        Status = PublicationStatus.Withdrawn;
+        return change;
+    }
+
+    public void EnsurePublishedNews()
+    {
+        if (Kind != PublicationKind.News || Status != PublicationStatus.Published)
+            throw new InvalidOperationException("این عملیات فقط برای خبر منتشرشده مجاز است.");
+    }
 
     public void Submit() => Transition(PublicationStatus.Draft, PublicationStatus.InReview);
     public void Approve() => Transition(PublicationStatus.InReview, PublicationStatus.Approved);
