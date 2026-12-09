@@ -44,6 +44,16 @@ public sealed class JournalIntake(JournalDbContext db, IAuthorAccounts authors, 
     public Task<DeskSubmission?> SubmissionAsync(int id, string user, bool editor, CancellationToken ct)
         => db.DeskSubmissions.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && (editor || x.ReviewerId == user), ct);
 
+    public async Task<IReadOnlyList<SubmissionRoundHistory>> SubmissionHistoryAsync(int id, CancellationToken ct)
+        => await (from round in db.SubmissionRounds.AsNoTracking()
+                  where round.SubmissionId == id
+                  orderby round.Number descending
+                  select new SubmissionRoundHistory(round,
+                      db.AuthorProfiles.Where(profile => profile.UserId == round.ReviewerId)
+                          .Select(profile => profile.DisplayName).FirstOrDefault()
+                      ?? db.Users.Where(user => user.Id == round.ReviewerId)
+                          .Select(user => user.UserName).FirstOrDefault())).ToListAsync(ct);
+
     public async Task AssignAsync(int id, string reviewer, CancellationToken ct)
     {
         var item = await FindAsync(id, ct);
@@ -60,21 +70,21 @@ public sealed class JournalIntake(JournalDbContext db, IAuthorAccounts authors, 
         if (item.ReviewerId != reviewer)
             throw new KeyNotFoundException();
 
-        item.Review(reviewer, recommendation, note);
+        item.Review(reviewer, recommendation, note, clock.GetUtcNow());
         await SaveReviewAsync(ct);
     }
 
     public async Task RequestRevisionAsync(int id, string note, CancellationToken ct)
     {
         var item = await FindAsync(id, ct);
-        item.RequestRevision(note);
+        item.RequestRevision(note, clock.GetUtcNow());
         await SaveReviewAsync(ct);
     }
 
     public async Task ResubmitAsync(Guid token, string title, string summary, string body, string? references, CancellationToken ct)
     {
         var item = await db.DeskSubmissions.SingleOrDefaultAsync(x => x.Token == token, ct) ?? throw new KeyNotFoundException();
-        item.Resubmit(title, summary, body, references);
+        db.SubmissionRounds.Add(item.Resubmit(title, summary, body, references, clock.GetUtcNow()));
         await SaveReviewAsync(ct);
     }
 
@@ -82,7 +92,7 @@ public sealed class JournalIntake(JournalDbContext db, IAuthorAccounts authors, 
     {
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var item = await FindAsync(id, ct);
-        item.Decide(accept, note);
+        item.Decide(accept, note, clock.GetUtcNow());
 
         if (accept)
         {

@@ -76,7 +76,7 @@ public sealed class ResubmitForm
 }
 
 public sealed record SubmissionReviewPage(DeskSubmission Submission, bool IsEditor,
-    IReadOnlyList<AuthorAccount> Authors, IReadOnlyList<IssueItem> Issues);
+    IReadOnlyList<AuthorAccount> Authors, IReadOnlyList<IssueItem> Issues, IReadOnlyList<SubmissionRoundHistory> History);
 public sealed record IssueArticleSearchPage(string? Query, IReadOnlyList<IssueArticleSearchHit> Results);
 
 public static class SubmissionLabels

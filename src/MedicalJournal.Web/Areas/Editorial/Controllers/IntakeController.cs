@@ -40,7 +40,8 @@ public sealed class IntakeController(IJournalIntake intake, IAuthorAccounts auth
             ? await authors.ListAsync(ct) : [];
         var issues = IsEditor && item.Status == SubmissionStatus.Reviewed
             ? await workflow.OpenIssuesAsync(ct) : [];
-        return View(new SubmissionReviewPage(item, IsEditor, reviewers, issues));
+        var history = IsEditor ? await intake.SubmissionHistoryAsync(id, ct) : [];
+        return View(new SubmissionReviewPage(item, IsEditor, reviewers, issues, history));
     }
 
     [Authorize(Roles = "Editor"), HttpPost]

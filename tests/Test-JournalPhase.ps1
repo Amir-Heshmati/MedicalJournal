@@ -293,7 +293,15 @@ try {
         Check ($revision.Content -match 'Please clarify your method' -and $revision.Content -match 'name="References"') 'tracking offers resubmission'
         $null=Form "$track/revise" $anonymous $revision @{Title=$payload.Title;Summary=$payload.Summary;Body='Uncommon searchable words in manuscript';References=$payload.References}
         Check ((Page $review $author).StatusCode -eq 404) 'revision returns to editorial queue'
+        $history = Page $review $editor
+        Check ($history.Content -match 'id="round-history"' -and $history.Content -match 'Initial manuscript body' -and $history.Content -match 'Clarify the method' -and $history.Content -match 'Please clarify your method' -and $history.Content -match 'check-author') 'editor sees previous manuscript, reviewer and decision'
+        Check ($history.Content -match 'Uncommon searchable words in manuscript' -and $history.Content -match 'Citation one') 'previous and current versions coexist'
+        Check ((Page $track $anonymous).Content -notmatch 'Initial manuscript body|Clarify the method|round-history') 'private history is hidden from tracking visitors'
+        $null = Form "$track/revise" $anonymous $revision @{Title='Duplicate revision';Summary='Test';Body='Test'}
+        $afterRepeat = Page $review $editor
+        Check (([regex]::Matches($afterRepeat.Content, '<details class="listed">')).Count -eq 1 -and $afterRepeat.Content -notmatch 'Duplicate revision') 'retry cannot overwrite or duplicate round history'
         $null=Form '/Editorial/Intake/Assign/1' $editor (Page $review $editor) @{reviewer=$reviewer}
+        Check ((Page $review $author).Content -notmatch 'round-history|Initial manuscript body') 'assigned reviewer sees only current round'
         $null=Form '/Editorial/Intake/Review/1' $author (Page $review $author) @{Recommendation='Accept';Note='Method is now clear'}
         $null=Form '/Editorial/Desk/CreateIssue' $editor (Page '/Editorial/Desk/CreateIssue' $editor) @{Number=3;Title='Peer Reviewed Issue'}
         $null=Form '/Editorial/Intake/Decide/1' $editor (Page $review $editor) @{Accept='true';IssueId=3;Note='Accepted for the next issue'}

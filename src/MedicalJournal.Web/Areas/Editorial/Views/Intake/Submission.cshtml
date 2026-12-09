@@ -1,10 +1,11 @@
 @model MedicalJournal.Web.ViewModels.SubmissionReviewPage
 @using MedicalJournal.Web.ViewModels
+@using System.Globalization
 @{ ViewData["Title"] = Model.Submission.Title; var item = Model.Submission; }
 <a asp-action="Index">بازگشت به مقالات ارسالی</a>
 <h1 class="mt-3">@item.Title</h1>
 @if (TempData["IntakeNotice"] is string notice) { <p class="alert alert-warning" role="status">@notice</p> }
-<p class="story-meta">@item.Status.Label()</p>
+<p class="story-meta">دور @item.RoundNumber · @item.Status.Label()</p>
 @if (Model.IsEditor) { <p>@item.Name · <bdi>@item.Email</bdi></p> }
 <p class="deck">@item.Summary</p>
 <div class="article-body">@item.Body</div>
@@ -64,3 +65,41 @@
     </form>
 }
 @if (item.DecisionNote is { } decision) { <p class="mt-3"><strong>تصمیم سردبیر</strong> · @decision</p> }
+
+@if (Model.IsEditor)
+{
+    <section class="mt-4" aria-labelledby="round-history">
+        <h2 id="round-history">سابقه نسخه‌ها و دورهای داوری</h2>
+        @if (Model.History.Count == 0) { <p>هنوز نسخه قبلی در سابقه ثبت نشده است.</p> }
+        @foreach (var entry in Model.History)
+        {
+            var round = entry.Round;
+            <details class="listed">
+                <summary>دور @round.Number · @round.Title</summary>
+                <p class="story-meta">ثبت نسخه بعدی: <time datetime="@round.ClosedAt.ToString("O")">@round.ClosedAt.ToString("d MMMM yyyy، HH:mm", CultureInfo.GetCultureInfo("fa-IR"))</time></p>
+                <h3>چکیده</h3>
+                <p>@round.Summary</p>
+                <h3>متن مقاله</h3>
+                <div class="article-body">@round.Body</div>
+                @if (round.References is { Length: > 0 } previousReferences)
+                {
+                    <h3 class="mt-3">منابع</h3>
+                    <div class="article-body">@previousReferences</div>
+                }
+                <h3 class="mt-3">داوری</h3>
+                <p>@(entry.ReviewerName ?? "داور ثبت‌نشده") · @round.Recommendation?.Label()</p>
+                @if (round.ReviewedAt is { } reviewed)
+                {
+                    <time datetime="@reviewed.ToString("O")">@reviewed.ToString("d MMMM yyyy، HH:mm", CultureInfo.GetCultureInfo("fa-IR"))</time>
+                }
+                <p>@round.ReviewNote</p>
+                <h3 class="mt-3">تصمیم سردبیر</h3>
+                @if (round.DecisionAt is { } decided)
+                {
+                    <time datetime="@decided.ToString("O")">@decided.ToString("d MMMM yyyy، HH:mm", CultureInfo.GetCultureInfo("fa-IR"))</time>
+                }
+                <p>@round.DecisionNote</p>
+            </details>
+        }
+    </section>
+}

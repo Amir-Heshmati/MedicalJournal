@@ -12,6 +12,7 @@ public sealed class JournalDbContext(DbContextOptions<JournalDbContext> options)
     public DbSet<NewsChange> NewsChanges => Set<NewsChange>();
     public DbSet<AuthorProfile> AuthorProfiles => Set<AuthorProfile>();
     public DbSet<DeskSubmission> DeskSubmissions => Set<DeskSubmission>();
+    public DbSet<SubmissionRound> SubmissionRounds => Set<SubmissionRound>();
     public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
     public DbSet<Issue> Issues => Set<Issue>();
 
@@ -23,6 +24,11 @@ public sealed class JournalDbContext(DbContextOptions<JournalDbContext> options)
         submission.HasIndex(x => x.ReviewerId);
         submission.Property(x => x.ReviewerId).HasMaxLength(450);
         submission.Property(x => x.Version).IsRowVersion();
+        submission.Property(x => x.RoundNumber).HasDefaultValue(1);
+        var round = builder.Entity<SubmissionRound>();
+        round.HasKey(x => new { x.SubmissionId, x.Number });
+        round.Property(x => x.ReviewerId).HasMaxLength(450);
+        round.HasOne<DeskSubmission>().WithMany().HasForeignKey(x => x.SubmissionId).OnDelete(DeleteBehavior.Restrict);
         var author = builder.Entity<AuthorProfile>();
         author.HasKey(x => x.UserId);
         author.Property(x => x.DisplayName).HasMaxLength(120);
