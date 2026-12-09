@@ -84,6 +84,9 @@ namespace MedicalJournal.Infrastructure.Persistence.Migrations
                     b.Property<int?>("IssueId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("IssuePosition")
+                        .HasColumnType("int");
+
                     b.Property<int>("Kind")
                         .HasColumnType("int");
 

@@ -32,6 +32,28 @@ public sealed class Issue
             Pdf = pdf;
     }
 
+    public void MoveArticle(IReadOnlyCollection<Publication> contents, int articleId, bool earlier)
+    {
+        if (PublishedAt.HasValue)
+            throw new InvalidOperationException("ترتیب شماره منتشرشده قابل تغییر نیست.");
+
+        if (contents.Any(x => x.IssueId != Id))
+            throw new InvalidOperationException("مطالب باید متعلق به همین شماره باشند.");
+
+        var ordered = contents.OrderBy(x => x.IssuePosition ?? int.MaxValue).ThenBy(x => x.Id).ToList();
+        var index = ordered.FindIndex(x => x.Id == articleId);
+        if (index < 0)
+            throw new KeyNotFoundException();
+
+        var other = index + (earlier ? -1 : 1);
+        if (other < 0 || other >= ordered.Count)
+            return;
+
+        (ordered[index], ordered[other]) = (ordered[other], ordered[index]);
+        for (var position = 0; position < ordered.Count; position++)
+            ordered[position].SetIssuePosition(position + 1);
+    }
+
     public void Publish(IReadOnlyCollection<Publication> contents, DateTimeOffset now)
     {
         if (PublishedAt.HasValue)

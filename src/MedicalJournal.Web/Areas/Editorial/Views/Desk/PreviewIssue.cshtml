@@ -1,0 +1,38 @@
+@model IssuePreview
+@{ ViewData["Title"] = "پیش‌نمایش شماره"; }
+<a asp-action="Index">بازگشت به پنل</a>
+<p class="section-title mt-3">پیش‌نمایش سردبیر · شماره @Model.Number</p>
+<h1>@Model.Title</h1>
+@if (TempData["Notice"] is string notice) { <p class="alert alert-warning" role="status">@notice</p> }
+<h2>فهرست مطالب</h2>
+@if (Model.Contents.Count == 0) { <p>هنوز مطلبی به شماره اضافه نشده است.</p> }
+@for (var index = 0; index < Model.Contents.Count; index++)
+{
+    var item = Model.Contents[index];
+    <article class="desk-row">
+        <div>
+            <h3 class="h5">@(index + 1). @item.Title</h3>
+            <p>@item.Summary</p>
+            <small>@(item.Status switch {
+                PublicationStatus.Approved => "تاییدشده",
+                PublicationStatus.InReview => "در حال بازبینی",
+                _ => "پیش‌نویس"
+            })</small>
+        </div>
+        <form class="desk-actions" asp-action="MoveIssueArticle" asp-route-id="@Model.Id" method="post">
+            <input type="hidden" name="articleId" value="@item.Id">
+            <button type="submit" class="btn btn-outline-secondary" name="earlier" value="true" disabled="@(index == 0)" aria-label="انتقال @item.Title به بالاتر">بالاتر</button>
+            <button type="submit" class="btn btn-outline-secondary" name="earlier" value="false" disabled="@(index == Model.Contents.Count - 1)" aria-label="انتقال @item.Title به پایین‌تر">پایین‌تر</button>
+        </form>
+    </article>
+}
+@if (Model.CanPublish)
+{
+    <form class="mt-3" asp-action="PublishIssue" asp-route-id="@Model.Id" method="post">
+        <button type="submit" class="btn btn-primary">انتشار شماره</button>
+    </form>
+}
+else
+{
+    <p class="mt-3">برای انتشار، شماره باید دست‌کم یک مطلب داشته باشد و همه مطالب تایید شده باشند.</p>
+}

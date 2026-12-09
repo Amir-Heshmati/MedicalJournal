@@ -46,7 +46,8 @@ public sealed class PublicationQueries(JournalDbContext db) : IPublicationQuerie
         if (issue is null)
             return null;
 
-        var items = await Published.Where(x => x.IssueId == id).OrderBy(x => x.Id)
+        var items = await Published.Where(x => x.IssueId == id)
+            .OrderBy(x => x.IssuePosition ?? int.MaxValue).ThenBy(x => x.Id)
             .Select(x => new PublicationItem(x.Id, x.Title, x.Summary, x.Kind, x.PublishedAt, x.PhotoAlt, x.Category)).ToListAsync(ct);
 
         return new IssueDetail(issue, items);

@@ -54,7 +54,7 @@
     {
         <div class="desk-row"><span>@issue.Number · @issue.Title</span>
             <a asp-action="Files" asp-route-id="@issue.Id">جلد و PDF</a>
-            <form asp-action="PublishIssue" asp-route-id="@issue.Id" method="post"><button class="btn btn-primary">انتشار شماره</button></form>
+            <a asp-action="PreviewIssue" asp-route-id="@issue.Id">ترتیب مطالب و پیش‌نمایش</a>
         </div>
     }
 }

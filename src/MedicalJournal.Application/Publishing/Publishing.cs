@@ -11,6 +11,11 @@ public record DraftEdit(string Title, string Summary, string Body, PublicationKi
 public record DraftChanges(string Title, string Summary, string Body, PublicationPhoto? Photo, string? PhotoAlt, bool RemovePhoto, NewsCategory? Category);
 public record DraftInput(string Title, string Summary, string Body, PublicationKind Kind, int? IssueId, PublicationPhoto? Photo, NewsCategory? Category);
 public sealed record NewsPage(IReadOnlyList<PublicationItem> Items, int Number, int TotalPages, int TotalItems);
+public sealed record IssuePreviewItem(int Id, string Title, string Summary, PublicationStatus Status);
+public sealed record IssuePreview(int Id, int Number, string Title, IReadOnlyList<IssuePreviewItem> Contents)
+{
+    public bool CanPublish => Contents.Count > 0 && Contents.All(x => x.Status == PublicationStatus.Approved);
+}
 public enum EditorialAction { Submit, Approve, Publish }
 
 public interface IPublicationQueries
@@ -47,6 +52,8 @@ public interface IEditorialWorkflow
     Task CreateDraftAsync(DraftInput input, string user, CancellationToken ct);
     Task ChangeAsync(int id, EditorialAction action, string user, bool editor, CancellationToken ct);
     Task CreateIssueAsync(int number, string title, CancellationToken ct);
+    Task<IssuePreview> PreviewIssueAsync(int id, CancellationToken ct);
+    Task MoveIssueArticleAsync(int id, int articleId, bool earlier, CancellationToken ct);
     Task PublishIssueAsync(int id, CancellationToken ct);
 }
 
@@ -148,6 +155,25 @@ public sealed class EditorialWorkflow(IEditorialStore store, TimeProvider clock)
                 throw new InvalidOperationException("این شماره قبلا ثبت شده است.");
 
             store.Add(new Issue(number, title));
+            await store.SaveAsync(ct);
+        }, ct);
+
+    public async Task<IssuePreview> PreviewIssueAsync(int id, CancellationToken ct)
+    {
+        var issue = await store.IssueAsync(id, ct) ?? throw new KeyNotFoundException();
+        if (issue.PublishedAt.HasValue)
+            throw new KeyNotFoundException();
+
+        var contents = await store.ContentsAsync(id, ct);
+        return new IssuePreview(issue.Id, issue.Number, issue.Title, contents
+            .Select(x => new IssuePreviewItem(x.Id, x.Title, x.Summary, x.Status)).ToList());
+    }
+
+    public Task MoveIssueArticleAsync(int id, int articleId, bool earlier, CancellationToken ct)
+        => store.InTransactionAsync(async () =>
+        {
+            var issue = await store.IssueAsync(id, ct) ?? throw new KeyNotFoundException();
+            issue.MoveArticle(await store.ContentsAsync(id, ct), articleId, earlier);
             await store.SaveAsync(ct);
         }, ct);
 

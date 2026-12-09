@@ -23,7 +23,8 @@ public sealed class EditorialStore(JournalDbContext db) : IEditorialStore
         => db.Issues.SingleOrDefaultAsync(x => x.Id == id, ct);
 
     public async Task<IReadOnlyList<Publication>> ContentsAsync(int id, CancellationToken ct)
-        => await db.Publications.Where(x => x.IssueId == id).ToListAsync(ct);
+        => await db.Publications.Where(x => x.IssueId == id)
+            .OrderBy(x => x.IssuePosition ?? int.MaxValue).ThenBy(x => x.Id).ToListAsync(ct);
 
     public Task<bool> IssueNumberExistsAsync(int number, CancellationToken ct)
         => db.Issues.AnyAsync(x => x.Number == number, ct);

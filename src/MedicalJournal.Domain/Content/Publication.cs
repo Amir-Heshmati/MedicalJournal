@@ -105,6 +105,10 @@ public sealed class Publication
     public PublicationKind Kind { get; private set; }
     public PublicationStatus Status { get; private set; }
     public string AuthorId { get; private set; } = "";
+    public int? IssuePosition { get; private set; }
+
+    internal void SetIssuePosition(int position) => IssuePosition = position;
+
     public int? IssueId { get; private set; }
     public DateTimeOffset? PublishedAt { get; private set; }
     public byte[] Version { get; private set; } = [];

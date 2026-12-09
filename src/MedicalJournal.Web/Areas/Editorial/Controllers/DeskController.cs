@@ -199,6 +199,26 @@ public sealed class DeskController(IEditorialWorkflow workflow, IPublicationPhot
         return View(form);
     }
 
+    [Authorize(Roles = "Editor"), HttpGet, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> PreviewIssue(int id, CancellationToken ct)
+    {
+        try { return View(await workflow.PreviewIssueAsync(id, ct)); }
+        catch (KeyNotFoundException) { return NotFound(); }
+    }
+
+    [Authorize(Roles = "Editor"), HttpPost]
+    public async Task<IActionResult> MoveIssueArticle(int id, int articleId, bool? earlier, CancellationToken ct)
+    {
+        if (!ModelState.IsValid || earlier is null)
+            return BadRequest();
+
+        try { await workflow.MoveIssueArticleAsync(id, articleId, earlier.Value, ct); }
+        catch (KeyNotFoundException) { return NotFound(); }
+        catch (InvalidOperationException ex) { TempData["Notice"] = ex.Message; }
+
+        return RedirectToAction(nameof(PreviewIssue), new { id });
+    }
+
     [Authorize(Roles = "Editor"), HttpPost]
     public Task<IActionResult> PublishIssue(int id, CancellationToken ct)
         => ApplyAsync(() => workflow.PublishIssueAsync(id, ct));
