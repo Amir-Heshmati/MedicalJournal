@@ -382,6 +382,69 @@ try {
         Check ($intakeNextUrl -match 'q=Queue' -and $intakeNextUrl -match 'status=Received' -and $intakeNextUrl -match 'reviewer=unassigned' -and $intakeNextUrl -match 'p=2') 'intake pagination preserves all filters'
         Check (([regex]::Matches((Page $intakeNextUrl $editor).Content, '<article class="listed">')).Count -eq 1) 'intake next page has the remaining match'
         Check ((Page '/Editorial/Intake?q=Queue&reviewer=unassigned' $reviewSession).Content -notmatch 'Queue manuscript') 'reviewer cannot enumerate unassigned submissions'
+        $zoneCulture = [Globalization.CultureInfo]::InvariantCulture
+        $tomorrow = (Get-Date).AddDays(1).ToString("yyyy-MM-dd'T'HH:mm", $zoneCulture)
+        $later = (Get-Date).AddDays(2).ToString("yyyy-MM-dd'T'HH:mm", $zoneCulture)
+        $past = (Get-Date).AddDays(-1).ToString("yyyy-MM-dd'T'HH:mm", $zoneCulture)
+        $newsEdit = '/Editorial/Schedule/Edit/16?kind=News'
+        $newsSave = '/Editorial/Schedule/Save/16?kind=News'
+        Check ((Page $newsEdit $editor).StatusCode -eq 400) 'draft news cannot be scheduled'
+        foreach ($id in 16..17) {
+            $null=Form "/Editorial/Desk/Change/$id" $author (Page '/Editorial' $author) @{transition='Submit'}
+            $null=Form "/Editorial/Desk/Change/$id" $editor (Page '/Editorial' $editor) @{transition='Approve'}
+        }
+        Check ((Page $newsEdit $author).StatusCode -eq 403) 'author cannot open schedule'
+        Check ((Page $newsEdit $reviewSession).StatusCode -eq 403) 'reviewer cannot open schedule'
+        $scheduleForm = Page $newsEdit $editor
+        Check ($scheduleForm.Content -match 'type="datetime-local"') 'editor can open schedule form'
+        $deniedSave = Form $newsSave $author (Page '/Editorial' $author) @{localTime=$tomorrow}
+        Check ($deniedSave.StatusCode -eq 403) 'author cannot alter schedule'
+        $invalidSchedule = Form $newsSave $editor $scheduleForm @{localTime='invalid'}
+        Check ($invalidSchedule.StatusCode -eq 400) 'invalid schedule date rejected'
+        $earlySchedule = Form $newsSave $editor $scheduleForm @{localTime='0001-01-01T00:00'}
+        Check ($earlySchedule.StatusCode -eq 200 -and [Net.WebUtility]::HtmlDecode($earlySchedule.Content) -match 'زمان انتشار باید در آینده باشد') 'earliest supported date is rejected without overflow'
+        $pastSchedule = Form $newsSave $editor $scheduleForm @{localTime=$past}
+        Check ([Net.WebUtility]::HtmlDecode($pastSchedule.Content) -match 'زمان انتشار باید در آینده باشد') 'past schedule rejected'
+        $null = Form $newsSave $editor $scheduleForm @{localTime=$tomorrow}
+        $scheduled = Page $newsEdit $editor
+        Check ($scheduled.Content -match [regex]::Escape($tomorrow) -and (Page '/read/16' $anonymous).StatusCode -eq 404) 'future news is saved and hidden'
+        $null = Form $newsSave $editor $scheduled @{localTime=$later}
+        $rescheduled = Page $newsEdit $editor
+        Check ($rescheduled.Content -match [regex]::Escape($later)) 'editor can reschedule news'
+        $null = Form '/Editorial/Schedule/Cancel/16?kind=News' $editor $rescheduled @{}
+        Check ((Page $newsEdit $editor).Content -notmatch 'Schedule/Cancel' -and (Page '/read/16' $anonymous).StatusCode -eq 404) 'cancelled news remains private'
+        $null = Form '/Editorial/Schedule/Save/17?kind=News' $editor (Page '/Editorial/Schedule/Edit/17?kind=News' $editor) @{localTime=$tomorrow}
+        $null = Form '/Editorial/Desk/CreateIssue' $editor (Page '/Editorial/Desk/CreateIssue' $editor) @{Number=4;Title='Scheduled issue fixture'}
+        $issueEdit='/Editorial/Schedule/Edit/4?kind=Issue'
+        $issueSave='/Editorial/Schedule/Save/4?kind=Issue'
+        $incomplete = Form $issueSave $editor (Page '/Editorial' $editor) @{localTime=$tomorrow}
+        Check ($incomplete.StatusCode -eq 400) 'empty issue cannot be scheduled'
+        $article=@{Title='Scheduled article fixture';Summary='Issue scheduling';Body='Private until scheduled release';Kind='Article';IssueId=4}
+        $null=Form '/Editorial/Desk/Create' $author (Page '/Editorial/Desk/Create' $author) $article
+        $unapproved = Form $issueSave $editor (Page '/Editorial' $editor) @{localTime=$tomorrow}
+        Check ($unapproved.StatusCode -eq 400) 'issue with an unapproved article cannot be scheduled'
+        $null=Form '/Editorial/Desk/Change/18' $author (Page '/Editorial' $author) @{transition='Submit'}
+        $null=Form '/Editorial/Desk/Change/18' $editor (Page '/Editorial' $editor) @{transition='Approve'}
+        $null=Form $issueSave $editor (Page $issueEdit $editor) @{localTime=$tomorrow}
+        Check ((Page $issueEdit $editor).Content -match [regex]::Escape($tomorrow)) 'approved issue can be scheduled'
+        Check ((Page '/issues/4' $anonymous).StatusCode -eq 404 -and (Page '/read/18' $anonymous).StatusCode -eq 404) 'scheduled issue and article remain private before release'
+        $extra = Form '/Editorial/Desk/Create' $author (Page '/Editorial/Desk/Create' $author) $article
+        Check ($extra.Content -match 'validation-summary-errors') 'cannot add new drafts to scheduled issue'
+        Stop-Process -Id $server.Id
+        $server.WaitForExit()
+        sqlcmd -S localhost -E -C -b -I -d $db -Q "UPDATE Publications SET ScheduledAt=DATEADD(minute,-1,SYSDATETIMEOFFSET()) WHERE Id=17 AND ScheduledAt IS NOT NULL; UPDATE Issues SET ScheduledAt=DATEADD(minute,-1,SYSDATETIMEOFFSET()) WHERE Id=4 AND ScheduledAt IS NOT NULL;"
+        $server=Start-Process dotnet -ArgumentList ('"'+$dll+'"') -PassThru -WindowStyle Hidden -RedirectStandardOutput "$scratch/restart.out" -RedirectStandardError "$scratch/restart.err"
+        $released=$false
+        for($attempt=0;$attempt -lt 50;$attempt++){
+            try {
+                $released=(Page '/read/17' $anonymous).StatusCode -eq 200 -and (Page '/issues/4' $anonymous).StatusCode -eq 200
+                if($released){break}
+            } catch [System.Net.Http.HttpRequestException] { }
+            Start-Sleep -Milliseconds 300
+        }
+        Check ($released -and (Page '/read/18' $anonymous).StatusCode -eq 200) 'worker releases overdue news and complete issue after restart'
+        Check ((Page '/read/16' $anonymous).StatusCode -eq 404) 'cancelled news remains private after worker restart'
+        Check ((Page '/news?q=Archive+queue+draft+2' $anonymous).Content -match 'Archive queue draft 2') 'scheduled news appears in public search'
     } finally { if(!$server.HasExited){Stop-Process -Id $server.Id} }
 } finally {
     Pop-Location

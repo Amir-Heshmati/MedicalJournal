@@ -40,7 +40,7 @@ public sealed class IntakeController(IJournalIntake intake, IAuthorAccounts auth
         var reviewers = IsEditor && item.Status is SubmissionStatus.Received or SubmissionStatus.Assigned
             ? (await authors.ListAsync(ct)).Where(account => account.IsReviewer && !account.Disabled).ToList() : [];
         var issues = IsEditor && item.Status == SubmissionStatus.Reviewed
-            ? await workflow.OpenIssuesAsync(ct) : [];
+            ? (await workflow.OpenIssuesAsync(ct)).Where(issue => issue.ScheduledAt is null).ToList() : [];
         var history = IsEditor ? await intake.SubmissionHistoryAsync(id, ct) : [];
         return View(new SubmissionReviewPage(item, IsEditor, reviewers, issues, history, Today));
     }

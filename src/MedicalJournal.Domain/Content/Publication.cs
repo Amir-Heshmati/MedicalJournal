@@ -123,6 +123,7 @@ public sealed class Publication
 
     public int? IssueId { get; private set; }
     public DateTimeOffset? PublishedAt { get; private set; }
+    public DateTimeOffset? ScheduledAt { get; private set; }
     public byte[] Version { get; private set; } = [];
 
     public NewsChange Correct(string title, string summary, string body, string reason, string editorId, DateTimeOffset at)
@@ -155,10 +156,19 @@ public sealed class Publication
     public void Submit() => Transition(PublicationStatus.Draft, PublicationStatus.InReview);
     public void Approve() => Transition(PublicationStatus.InReview, PublicationStatus.Approved);
 
+    public void SetSchedule(DateTimeOffset? at)
+    {
+        if (Kind != PublicationKind.News || Status != PublicationStatus.Approved)
+            throw new InvalidOperationException("فقط خبر تاییدشده قابل زمان‌بندی است.");
+
+        ScheduledAt = at;
+    }
+
     public void Publish(DateTimeOffset now)
     {
         Transition(PublicationStatus.Approved, PublicationStatus.Published);
         PublishedAt = now;
+        ScheduledAt = null;
     }
 
     private void Transition(PublicationStatus from, PublicationStatus to)

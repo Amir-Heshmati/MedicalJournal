@@ -4,10 +4,10 @@ namespace MedicalJournal.Application.Publishing;
 
 public record PublicationItem(int Id, string Title, string Summary, PublicationKind Kind, DateTimeOffset? PublishedAt, string? PhotoAlt, NewsCategory? Category);
 public record PublicationDetail(PublicationItem Item, string Body, PublicCorrection? Correction, string? AuthorName, int? IssueId, string? References);
-public record IssueItem(int Id, int Number, string Title, DateTimeOffset? PublishedAt, bool HasCover, bool HasPdf);
+public record IssueItem(int Id, int Number, string Title, DateTimeOffset? PublishedAt, bool HasCover, bool HasPdf, DateTimeOffset? ScheduledAt = null);
 public record IssueContentItem(int Id, string Title, string Summary, string? AuthorName);
 public record IssueDetail(IssueItem Issue, IReadOnlyList<IssueContentItem> Contents);
-public record EditorialItem(int Id, string Title, PublicationKind Kind, PublicationStatus Status, string AuthorId, string? ReviewNote, string? PhotoAlt, NewsCategory? Category, string AuthorName);
+public record EditorialItem(int Id, string Title, PublicationKind Kind, PublicationStatus Status, string AuthorId, string? ReviewNote, string? PhotoAlt, NewsCategory? Category, string AuthorName, DateTimeOffset? ScheduledAt);
 public sealed record PublicCorrection(string Reason, DateTimeOffset At);
 public sealed record NewsHistoryItem(NewsChangeKind Kind, string Reason, DateTimeOffset At, string Editor, string PreviousTitle, string PreviousSummary, string PreviousBody);
 public sealed record PublishedNewsEdit(int Id, string Title, string Summary, string Body, string Version, PublicationStatus Status, IReadOnlyList<NewsHistoryItem> History);
@@ -16,10 +16,14 @@ public record DraftChanges(string Title, string Summary, string Body, Publicatio
 public record DraftInput(string Title, string Summary, string Body, PublicationKind Kind, int? IssueId, PublicationPhoto? Photo, NewsCategory? Category, string? References);
 public sealed record NewsPage(IReadOnlyList<PublicationItem> Items, int Number, int TotalPages, int TotalItems);
 public sealed record IssuePreviewItem(int Id, string Title, string Summary, PublicationStatus Status);
-public sealed record IssuePreview(int Id, int Number, string Title, IReadOnlyList<IssuePreviewItem> Contents)
+public sealed record IssuePreview(int Id, int Number, string Title, IReadOnlyList<IssuePreviewItem> Contents, DateTimeOffset? ScheduledAt)
 {
     public bool CanPublish => Contents.Count > 0 && Contents.All(x => x.Status == PublicationStatus.Approved);
 }
+public enum ScheduleKind { News, Issue }
+public sealed record ScheduleTarget(ScheduleKind Kind, int Id);
+public sealed record PublicationSchedule(ScheduleTarget Target, string Title, DateTimeOffset? At);
+
 public enum EditorialAction { Submit, Approve, Publish }
 
 public interface IPublicationQueries
@@ -45,6 +49,7 @@ public interface IEditorialStore
     void Add(Issue issue);
     void Add(NewsChange change);
     Task<IReadOnlyList<NewsHistoryItem>> NewsHistoryAsync(int id, CancellationToken ct);
+    Task<IReadOnlyList<ScheduleTarget>> DueSchedulesAsync(DateTimeOffset now, CancellationToken ct);
     Task SaveAsync(CancellationToken ct);
     Task InTransactionAsync(Func<Task> work, CancellationToken ct);
 }
@@ -67,6 +72,10 @@ public interface IEditorialWorkflow
     Task<IssuePreview> PreviewIssueAsync(int id, CancellationToken ct);
     Task MoveIssueArticleAsync(int id, int articleId, bool earlier, CancellationToken ct);
     Task PublishIssueAsync(int id, CancellationToken ct);
+    Task<PublicationSchedule> ScheduleAsync(ScheduleTarget target, CancellationToken ct);
+    Task SetScheduleAsync(ScheduleTarget target, DateTimeOffset? at, CancellationToken ct);
+    Task<IReadOnlyList<ScheduleTarget>> DueSchedulesAsync(CancellationToken ct);
+    Task PublishDueAsync(ScheduleTarget target, CancellationToken ct);
 }
 
 public sealed class EditorialWorkflow(IEditorialStore store, TimeProvider clock) : IEditorialWorkflow
@@ -127,7 +136,7 @@ public sealed class EditorialWorkflow(IEditorialStore store, TimeProvider clock)
             if (input.IssueId is int issueId)
             {
                 var issue = await store.IssueAsync(issueId, ct);
-                if (issue is null || issue.PublishedAt.HasValue)
+                if (issue is null || issue.PublishedAt.HasValue || issue.ScheduledAt.HasValue)
                     throw new InvalidOperationException("شماره باز را انتخاب کنید.");
             }
 
@@ -215,7 +224,7 @@ public sealed class EditorialWorkflow(IEditorialStore store, TimeProvider clock)
 
         var contents = await store.ContentsAsync(id, ct);
         return new IssuePreview(issue.Id, issue.Number, issue.Title, contents
-            .Select(x => new IssuePreviewItem(x.Id, x.Title, x.Summary, x.Status)).ToList());
+            .Select(x => new IssuePreviewItem(x.Id, x.Title, x.Summary, x.Status)).ToList(), issue.ScheduledAt);
     }
 
     public Task MoveIssueArticleAsync(int id, int articleId, bool earlier, CancellationToken ct)
@@ -233,4 +242,76 @@ public sealed class EditorialWorkflow(IEditorialStore store, TimeProvider clock)
             issue.Publish(await store.ContentsAsync(id, ct), clock.GetUtcNow());
             await store.SaveAsync(ct);
         }, ct);
+
+    public async Task<PublicationSchedule> ScheduleAsync(ScheduleTarget target, CancellationToken ct)
+    {
+        if (target.Kind == ScheduleKind.Issue)
+        {
+            var issue = await PreviewIssueAsync(target.Id, ct);
+            if (!issue.CanPublish)
+                throw new InvalidOperationException("ابتدا همه مطالب شماره را تایید کنید.");
+
+            return new PublicationSchedule(target, issue.Title, issue.ScheduledAt);
+        }
+
+        var news = await ApprovedNewsAsync(target.Id, ct);
+        return new PublicationSchedule(target, news.Title, news.ScheduledAt);
+    }
+
+    public Task SetScheduleAsync(ScheduleTarget target, DateTimeOffset? at, CancellationToken ct)
+        => store.InTransactionAsync(async () =>
+        {
+            if (at is { } time && time <= clock.GetUtcNow())
+                throw new InvalidOperationException("زمان انتشار باید در آینده باشد.");
+
+            if (target.Kind == ScheduleKind.Issue)
+            {
+                var issue = await store.IssueAsync(target.Id, ct) ?? throw new KeyNotFoundException();
+                var contents = at.HasValue ? await store.ContentsAsync(target.Id, ct) : [];
+                issue.SetSchedule(at, contents);
+            }
+            else
+            {
+                var news = await ApprovedNewsAsync(target.Id, ct);
+                news.SetSchedule(at);
+            }
+
+            await store.SaveAsync(ct);
+        }, ct);
+
+    public Task<IReadOnlyList<ScheduleTarget>> DueSchedulesAsync(CancellationToken ct)
+        => store.DueSchedulesAsync(clock.GetUtcNow(), ct);
+
+    public Task PublishDueAsync(ScheduleTarget target, CancellationToken ct)
+        => store.InTransactionAsync(async () =>
+        {
+            var now = clock.GetUtcNow();
+            if (target.Kind == ScheduleKind.Issue)
+            {
+                var issue = await store.IssueAsync(target.Id, ct);
+                if (issue?.ScheduledAt is not { } at || at > now)
+                    return;
+
+                issue.Publish(await store.ContentsAsync(target.Id, ct), now);
+            }
+            else
+            {
+                var news = await store.PublicationAsync(target.Id, ct);
+                if (news?.ScheduledAt is not { } at || at > now)
+                    return;
+
+                news.Publish(now);
+            }
+
+            await store.SaveAsync(ct);
+        }, ct);
+
+    private async Task<Publication> ApprovedNewsAsync(int id, CancellationToken ct)
+    {
+        var item = await store.PublicationAsync(id, ct) ?? throw new KeyNotFoundException();
+        if (item.Kind != PublicationKind.News || item.Status != PublicationStatus.Approved)
+            throw new InvalidOperationException("فقط خبر تاییدشده قابل زمان‌بندی است.");
+
+        return item;
+    }
 }

@@ -18,7 +18,7 @@ public sealed class DraftsController(IEditorialWorkflow workflow, IPublicationPh
 
     [HttpGet]
     public async Task<IActionResult> Create(CancellationToken ct)
-        => View(new DraftForm { Issues = await workflow.OpenIssuesAsync(ct) });
+        => View(new DraftForm { Issues = (await workflow.OpenIssuesAsync(ct)).Where(issue => issue.ScheduledAt is null).ToList() });
 
     [HttpPost, RequestSizeLimit(4 * 1024 * 1024)]
     public async Task<IActionResult> Create(DraftForm form, CancellationToken ct)
@@ -40,7 +40,7 @@ public sealed class DraftsController(IEditorialWorkflow workflow, IPublicationPh
             }
         }
 
-        form.Issues = await workflow.OpenIssuesAsync(ct);
+        form.Issues = (await workflow.OpenIssuesAsync(ct)).Where(issue => issue.ScheduledAt is null).ToList();
         return View(form);
     }
 

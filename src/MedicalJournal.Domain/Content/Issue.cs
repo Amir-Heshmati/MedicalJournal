@@ -17,6 +17,7 @@ public sealed class Issue
     public int Number { get; private set; }
     public string Title { get; private set; } = "";
     public DateTimeOffset? PublishedAt { get; private set; }
+    public DateTimeOffset? ScheduledAt { get; private set; }
     public byte[]? Cover { get; private set; }
     public byte[]? Pdf { get; private set; }
     public byte[] Version { get; private set; } = [];
@@ -54,17 +55,32 @@ public sealed class Issue
             ordered[position].SetIssuePosition(position + 1);
     }
 
+    public void SetSchedule(DateTimeOffset? at, IReadOnlyCollection<Publication> contents)
+    {
+        if (at.HasValue)
+            EnsureReady(contents);
+        else if (PublishedAt.HasValue)
+            throw new InvalidOperationException("این شماره قبلا منتشر شده است.");
+
+        ScheduledAt = at;
+    }
+
     public void Publish(IReadOnlyCollection<Publication> contents, DateTimeOffset now)
+    {
+        EnsureReady(contents);
+        foreach (var publication in contents)
+            publication.Publish(now);
+
+        PublishedAt = now;
+        ScheduledAt = null;
+    }
+
+    private void EnsureReady(IReadOnlyCollection<Publication> contents)
     {
         if (PublishedAt.HasValue)
             throw new InvalidOperationException("این شماره قبلا منتشر شده است.");
 
         if (contents.Count == 0 || contents.Any(x => x.IssueId != Id || x.Status != PublicationStatus.Approved))
             throw new InvalidOperationException("شماره باید دست‌کم یک مطلب داشته باشد و تمام مطالب آن تایید شده باشند.");
-
-        foreach (var publication in contents)
-            publication.Publish(now);
-
-        PublishedAt = now;
     }
 }

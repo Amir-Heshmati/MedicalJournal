@@ -53,9 +53,11 @@ public sealed class JournalDbContext(DbContextOptions<JournalDbContext> options)
         publication.Property(x => x.ReviewNote).HasMaxLength(1000);
         publication.Property(x => x.Version).IsRowVersion();
         publication.HasIndex(x => new { x.Status, x.Kind, x.PublishedAt });
+        publication.HasIndex(x => x.ScheduledAt).HasFilter("[ScheduledAt] IS NOT NULL");
         publication.HasOne<Issue>().WithMany().HasForeignKey(x => x.IssueId).OnDelete(DeleteBehavior.Restrict);
         publication.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.AuthorId).OnDelete(DeleteBehavior.Restrict);
         var issue = builder.Entity<Issue>();
+        issue.HasIndex(x => x.ScheduledAt).HasFilter("[ScheduledAt] IS NOT NULL");
         issue.Property(x => x.Title).HasMaxLength(180);
         issue.Property(x => x.Version).IsRowVersion();
         issue.HasIndex(x => x.Number).IsUnique();

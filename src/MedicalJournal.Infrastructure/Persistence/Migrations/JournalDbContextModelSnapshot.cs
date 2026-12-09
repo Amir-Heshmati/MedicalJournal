@@ -195,6 +195,9 @@ namespace MedicalJournal.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<DateTimeOffset?>("ScheduledAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(180)
@@ -210,6 +213,9 @@ namespace MedicalJournal.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Number")
                         .IsUnique();
+
+                    b.HasIndex("ScheduledAt")
+                        .HasFilter("[ScheduledAt] IS NOT NULL");
 
                     b.ToTable("Issues");
                 });
@@ -315,6 +321,9 @@ namespace MedicalJournal.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<DateTimeOffset?>("ScheduledAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
@@ -339,6 +348,9 @@ namespace MedicalJournal.Infrastructure.Persistence.Migrations
                     b.HasIndex("AuthorId");
 
                     b.HasIndex("IssueId");
+
+                    b.HasIndex("ScheduledAt")
+                        .HasFilter("[ScheduledAt] IS NOT NULL");
 
                     b.HasIndex("Status", "Kind", "PublishedAt");
 

@@ -23,7 +23,7 @@ public sealed class EditorialStore(JournalDbContext db) : IEditorialStore
             .Select(x => new EditorialItem(x.Id, x.Title, x.Kind, x.Status, x.AuthorId, x.ReviewNote, x.PhotoAlt, x.Category,
                 db.AuthorProfiles.Where(profile => profile.UserId == x.AuthorId).Select(profile => profile.DisplayName).FirstOrDefault()
                 ?? db.Users.Where(account => account.Id == x.AuthorId).Select(account => account.UserName).FirstOrDefault()
-                ?? "تیم نشریه")).ToListAsync(ct);
+                ?? "تیم نشریه", x.ScheduledAt)).ToListAsync(ct);
         return new QueuePage<EditorialItem>(items, page.Number, page.TotalPages, total);
     }
 
@@ -37,7 +37,7 @@ public sealed class EditorialStore(JournalDbContext db) : IEditorialStore
 
     public async Task<IReadOnlyList<IssueItem>> OpenIssuesAsync(CancellationToken ct)
         => await db.Issues.AsNoTracking().Where(x => x.PublishedAt == null).OrderByDescending(x => x.Number)
-            .Select(x => new IssueItem(x.Id, x.Number, x.Title, x.PublishedAt, x.Cover != null, x.Pdf != null)).ToListAsync(ct);
+            .Select(x => new IssueItem(x.Id, x.Number, x.Title, x.PublishedAt, x.Cover != null, x.Pdf != null, x.ScheduledAt)).ToListAsync(ct);
 
     public Task<Publication?> PublicationAsync(int id, CancellationToken ct)
         => db.Publications.SingleOrDefaultAsync(x => x.Id == id, ct);
@@ -65,6 +65,16 @@ public sealed class EditorialStore(JournalDbContext db) : IEditorialStore
                   select new NewsHistoryItem(change.Kind, change.Reason, change.At, editor.UserName ?? change.EditorId,
                       change.PreviousTitle, change.PreviousSummary, change.PreviousBody)).ToListAsync(ct);
 
+
+    public async Task<IReadOnlyList<ScheduleTarget>> DueSchedulesAsync(DateTimeOffset now, CancellationToken ct)
+    {
+        var news = db.Publications.Where(x => x.ScheduledAt <= now)
+            .Select(x => new { x.ScheduledAt, Kind = ScheduleKind.News, x.Id });
+        var issues = db.Issues.Where(x => x.ScheduledAt <= now)
+            .Select(x => new { x.ScheduledAt, Kind = ScheduleKind.Issue, x.Id });
+        return await news.Concat(issues).OrderBy(x => x.ScheduledAt).ThenBy(x => x.Kind).ThenBy(x => x.Id)
+            .Select(x => new ScheduleTarget(x.Kind, x.Id)).ToListAsync(ct);
+    }
 
     public async Task SaveAsync(CancellationToken ct)
     {

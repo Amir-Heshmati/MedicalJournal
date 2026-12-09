@@ -1,5 +1,6 @@
 using MedicalJournal.Application.Publishing;
 using MedicalJournal.Infrastructure.Persistence;
+using MedicalJournal.Web;
 using MedicalJournal.Web.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
@@ -32,6 +33,7 @@ builder.Services.AddScoped<IPublicationQueries, PublicationQueries>();
 builder.Services.AddScoped<IPublicationPhotos, PublicationPhotos>();
 builder.Services.AddScoped<IIssueFileQueries, IssueFileQueries>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHostedService<ScheduledPublicationWorker>();
 
 var app = builder.Build();
 var seedPresentation = args.Contains("--seed-presentation");

@@ -28,9 +28,16 @@
 }
 @if (Model.CanPublish)
 {
-    <form class="mt-3" asp-action="PublishIssue" asp-route-id="@Model.Id" method="post">
-        <button type="submit" class="btn btn-primary">انتشار شماره</button>
-    </form>
+    @if (Model.ScheduledAt is { } at)
+    {
+        <p>زمان انتشار <time datetime="@at.ToString("O")">@at.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</time></p>
+    }
+    <div class="actions mt-3">
+        <a class="btn btn-outline-secondary" asp-controller="Schedule" asp-action="Edit" asp-route-kind="Issue" asp-route-id="@Model.Id">زمان‌بندی انتشار</a>
+        <form asp-action="PublishIssue" asp-route-id="@Model.Id" method="post">
+            <button type="submit" class="btn btn-primary">انتشار شماره</button>
+        </form>
+    </div>
 }
 else
 {

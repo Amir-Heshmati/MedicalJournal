@@ -95,6 +95,11 @@
         }
         @if (Model.IsEditor && item.Status == PublicationStatus.Approved && item.Kind == PublicationKind.News)
         {
+            @if (item.ScheduledAt is { } at)
+            {
+                <time datetime="@at.ToString("O")">@at.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</time>
+            }
+            <a class="btn btn-outline-secondary" asp-controller="Schedule" asp-action="Edit" asp-route-kind="News" asp-route-id="@item.Id">زمان‌بندی انتشار</a>
             <form asp-controller="Drafts" asp-action="Change" asp-route-id="@item.Id" method="post"><button name="transition" value="Publish" class="btn btn-primary">انتشار خبر</button></form>
         }
         </div>
@@ -120,6 +125,10 @@
     @foreach (var issue in Model.Issues)
     {
         <div class="desk-row"><span>@issue.Number · @issue.Title</span>
+            @if (issue.ScheduledAt is { } at)
+            {
+                <time datetime="@at.ToString("O")">@at.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</time>
+            }
             <a asp-controller="Issues" asp-action="Files" asp-route-id="@issue.Id">جلد و PDF</a>
             <a asp-controller="Issues" asp-action="PreviewIssue" asp-route-id="@issue.Id">ترتیب مطالب و پیش‌نمایش</a>
         </div>

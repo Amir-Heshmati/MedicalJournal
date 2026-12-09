@@ -99,7 +99,7 @@ public sealed class JournalIntake(JournalDbContext db, IAuthorAccounts authors, 
 
         if (accept)
         {
-            if (issueId is not int target || !await db.Issues.AnyAsync(x => x.Id == target && x.PublishedAt == null, ct))
+            if (issueId is not int target || !await db.Issues.AnyAsync(x => x.Id == target && x.PublishedAt == null && x.ScheduledAt == null, ct))
                 throw new InvalidOperationException("برای پذیرش مقاله، یک شماره باز انتخاب کنید.");
 
             var draft = new Publication(item.Title, item.Summary, item.Body, PublicationKind.Article, editorId, target, item.Name);
