@@ -26,22 +26,40 @@
 </div>
 <h2>محتوا</h2>
 <form asp-action="Index" method="get" class="editor-form mb-3">
+    <label for="desk-query">جستجو در عنوان یا خلاصه</label>
+    <input id="desk-query" name="q" type="search" class="form-control" value="@Model.Filter.Query" maxlength="160">
     <label for="status">وضعیت محتوا</label>
     <select name="status" id="status" class="form-select">
         <option value="">همه وضعیت‌ها</option>
         @foreach (var status in Enum.GetValues<PublicationStatus>())
         {
-            <option value="@status" selected="@(Model.Status == status)">@StatusLabel(status)</option>
+            <option value="@status" selected="@(Model.Filter.Status == status)">@StatusLabel(status)</option>
         }
     </select>
-    <button class="btn btn-outline-secondary" type="submit">اعمال فیلتر</button>
+    @if (Model.IsEditor)
+    {
+        <label for="desk-author">مسئول مطلب</label>
+        <select id="desk-author" name="author" class="form-select">
+            <option value="">همه نویسندگان و مسئولان</option>
+            @foreach (var author in Model.Authors)
+            {
+                <option value="@author.Id" selected="@(Model.Filter.Author == author.Id)">@author.Name</option>
+            }
+        </select>
+    }
+    <div class="actions">
+        <button class="btn btn-outline-secondary" type="submit">اعمال فیلتر</button>
+        <a class="text-link" asp-action="Index">پاک کردن فیلترها</a>
+    </div>
 </form>
-@if (Model.Items.Count == 0) { <p>محتوایی با این وضعیت پیدا نشد.</p> }
-@foreach (var item in Model.Items)
+<p class="archive-count">@Model.Results.TotalItems مورد</p>
+@if (Model.Results.Items.Count == 0) { <p>محتوایی با این وضعیت پیدا نشد.</p> }
+@foreach (var item in Model.Results.Items)
 {
     <article class="desk-row">
         <div>
             <strong>@item.Title</strong>
+            @if (Model.IsEditor) { <p class="story-meta">مسئول مطلب: @item.AuthorName</p> }
             @if (item.Category is { } category) { <p class="story-meta">@category.Label()</p> }
             @if (item.PhotoAlt is { } alt)
             {
@@ -75,6 +93,20 @@
         }
         </div>
     </article>
+}
+@if (Model.Results.TotalPages > 1)
+{
+    <nav class="archive-pagination" aria-label="صفحه‌بندی محتوا">
+        @if (Model.Results.Number > 1)
+        {
+            <a asp-action="Index" asp-route-q="@Model.Filter.Query" asp-route-status="@Model.Filter.Status" asp-route-author="@Model.Filter.Author" asp-route-p="@(Model.Results.Number - 1)" rel="prev">صفحه قبل</a>
+        }
+        <span aria-current="page">صفحه @Model.Results.Number از @Model.Results.TotalPages</span>
+        @if (Model.Results.Number < Model.Results.TotalPages)
+        {
+            <a asp-action="Index" asp-route-q="@Model.Filter.Query" asp-route-status="@Model.Filter.Status" asp-route-author="@Model.Filter.Author" asp-route-p="@(Model.Results.Number + 1)" rel="next">صفحه بعد</a>
+        }
+    </nav>
 }
 @if (Model.IsEditor)
 {

@@ -19,9 +19,27 @@ public sealed class JournalIntake(JournalDbContext db, IAuthorAccounts authors, 
         => db.DeskSubmissions.AsNoTracking().Where(x => x.Token == token)
             .Select(x => new SubmissionTracking(x.Status, x.DecisionNote, x.Title, x.Summary, x.Body, x.References)).SingleOrDefaultAsync(ct);
 
-    public async Task<IReadOnlyList<SubmissionRow>> SubmissionsAsync(string user, bool editor, CancellationToken ct)
-        => await db.DeskSubmissions.AsNoTracking().Where(x => editor || x.ReviewerId == user)
-            .OrderByDescending(x => x.Id).Take(100).Select(x => new SubmissionRow(x.Id, x.Title, x.Status)).ToListAsync(ct);
+    public async Task<QueuePage<SubmissionRow>> SubmissionsAsync(string user, bool editor, SubmissionFilter filter, CancellationToken ct)
+    {
+        var query = db.DeskSubmissions.AsNoTracking().Where(x => editor || x.ReviewerId == user);
+        if (filter.Status is { } status)
+            query = query.Where(x => x.Status == status);
+        if (editor && filter.Reviewer == "unassigned")
+            query = query.Where(x => x.ReviewerId == null);
+        else if (editor && !string.IsNullOrEmpty(filter.Reviewer))
+            query = query.Where(x => x.ReviewerId == filter.Reviewer);
+        if (!string.IsNullOrEmpty(filter.Query))
+            query = query.Where(x => x.Title.Contains(filter.Query) || x.Summary.Contains(filter.Query));
+
+        var total = await query.CountAsync(ct);
+        var page = QueueWindow.From(total, filter.Page);
+        var items = await query.OrderByDescending(x => x.Id).Skip(page.Offset).Take(QueueWindow.PageSize)
+            .Select(x => new SubmissionRow(x.Id, x.Title, x.Status,
+                db.AuthorProfiles.Where(profile => profile.UserId == x.ReviewerId).Select(profile => profile.DisplayName).FirstOrDefault()
+                ?? db.Users.Where(account => account.Id == x.ReviewerId).Select(account => account.UserName).FirstOrDefault(),
+                x.Received)).ToListAsync(ct);
+        return new QueuePage<SubmissionRow>(items, page.Number, page.TotalPages, total);
+    }
 
     public Task<DeskSubmission?> SubmissionAsync(int id, string user, bool editor, CancellationToken ct)
         => db.DeskSubmissions.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && (editor || x.ReviewerId == user), ct);

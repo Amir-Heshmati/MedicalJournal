@@ -88,4 +88,8 @@ public sealed class RevisionForm
     public string Note { get; set; } = "";
 }
 
-public record DeskPage(IReadOnlyList<EditorialItem> Items, IReadOnlyList<IssueItem> Issues, string UserId, bool IsEditor, PublicationStatus? Status);
+public sealed record DeskPage(QueuePage<EditorialItem> Results, IReadOnlyList<IssueItem> Issues,
+    string UserId, bool IsEditor, DeskFilter Filter, IReadOnlyList<QueuePerson> Authors);
+
+public sealed record SubmissionQueuePage(QueuePage<SubmissionRow> Results, SubmissionFilter Filter,
+    bool IsEditor, IReadOnlyList<AuthorAccount> Reviewers);

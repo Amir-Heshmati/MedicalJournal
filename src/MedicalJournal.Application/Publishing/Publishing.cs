@@ -7,7 +7,7 @@ public record PublicationDetail(PublicationItem Item, string Body, PublicCorrect
 public record IssueItem(int Id, int Number, string Title, DateTimeOffset? PublishedAt, bool HasCover, bool HasPdf);
 public record IssueContentItem(int Id, string Title, string Summary, string? AuthorName);
 public record IssueDetail(IssueItem Issue, IReadOnlyList<IssueContentItem> Contents);
-public record EditorialItem(int Id, string Title, PublicationKind Kind, PublicationStatus Status, string AuthorId, string? ReviewNote, string? PhotoAlt, NewsCategory? Category);
+public record EditorialItem(int Id, string Title, PublicationKind Kind, PublicationStatus Status, string AuthorId, string? ReviewNote, string? PhotoAlt, NewsCategory? Category, string AuthorName);
 public sealed record PublicCorrection(string Reason, DateTimeOffset At);
 public sealed record NewsHistoryItem(NewsChangeKind Kind, string Reason, DateTimeOffset At, string Editor, string PreviousTitle, string PreviousSummary, string PreviousBody);
 public sealed record PublishedNewsEdit(int Id, string Title, string Summary, string Body, string Version, PublicationStatus Status, IReadOnlyList<NewsHistoryItem> History);
@@ -34,7 +34,8 @@ public interface IPublicationQueries
 
 public interface IEditorialStore
 {
-    Task<IReadOnlyList<EditorialItem>> DraftsAsync(string user, bool editor, CancellationToken ct, PublicationStatus? status = null);
+    Task<QueuePage<EditorialItem>> DeskAsync(string user, bool editor, DeskFilter filter, CancellationToken ct);
+    Task<IReadOnlyList<QueuePerson>> DeskAuthorsAsync(CancellationToken ct);
     Task<IReadOnlyList<IssueItem>> OpenIssuesAsync(CancellationToken ct);
     Task<Publication?> PublicationAsync(int id, CancellationToken ct);
     Task<Issue?> IssueAsync(int id, CancellationToken ct);
@@ -50,7 +51,8 @@ public interface IEditorialStore
 
 public interface IEditorialWorkflow
 {
-    Task<IReadOnlyList<EditorialItem>> DraftsAsync(string user, bool editor, CancellationToken ct, PublicationStatus? status = null);
+    Task<QueuePage<EditorialItem>> DeskAsync(string user, bool editor, DeskFilter filter, CancellationToken ct);
+    Task<IReadOnlyList<QueuePerson>> DeskAuthorsAsync(CancellationToken ct);
     Task<IReadOnlyList<IssueItem>> OpenIssuesAsync(CancellationToken ct);
     Task<DraftEdit> DraftAsync(int id, string user, CancellationToken ct);
     Task EditDraftAsync(int id, string user, DraftChanges input, CancellationToken ct);
@@ -69,8 +71,10 @@ public interface IEditorialWorkflow
 
 public sealed class EditorialWorkflow(IEditorialStore store, TimeProvider clock) : IEditorialWorkflow
 {
-    public Task<IReadOnlyList<EditorialItem>> DraftsAsync(string user, bool editor, CancellationToken ct, PublicationStatus? status = null)
-        => store.DraftsAsync(user, editor, ct, status);
+    public Task<QueuePage<EditorialItem>> DeskAsync(string user, bool editor, DeskFilter filter, CancellationToken ct)
+        => store.DeskAsync(user, editor, filter, ct);
+
+    public Task<IReadOnlyList<QueuePerson>> DeskAuthorsAsync(CancellationToken ct) => store.DeskAuthorsAsync(ct);
 
     public Task<IReadOnlyList<IssueItem>> OpenIssuesAsync(CancellationToken ct) => store.OpenIssuesAsync(ct);
 

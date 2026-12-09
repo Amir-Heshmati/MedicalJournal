@@ -7,10 +7,33 @@ namespace MedicalJournal.Infrastructure.Persistence;
 
 public sealed class EditorialStore(JournalDbContext db) : IEditorialStore
 {
-    public async Task<IReadOnlyList<EditorialItem>> DraftsAsync(string user, bool editor, CancellationToken ct, PublicationStatus? status = null)
-        => await db.Publications.AsNoTracking().Where(x => (editor || x.AuthorId == user) && (status == null || x.Status == status))
-            .OrderByDescending(x => x.Id)
-            .Select(x => new EditorialItem(x.Id, x.Title, x.Kind, x.Status, x.AuthorId, x.ReviewNote, x.PhotoAlt, x.Category)).ToListAsync(ct);
+    public async Task<QueuePage<EditorialItem>> DeskAsync(string user, bool editor, DeskFilter filter, CancellationToken ct)
+    {
+        var query = db.Publications.AsNoTracking().Where(x => editor || x.AuthorId == user);
+        if (filter.Status is { } status)
+            query = query.Where(x => x.Status == status);
+        if (editor && !string.IsNullOrEmpty(filter.Author))
+            query = query.Where(x => x.AuthorId == filter.Author);
+        if (!string.IsNullOrEmpty(filter.Query))
+            query = query.Where(x => x.Title.Contains(filter.Query) || x.Summary.Contains(filter.Query));
+
+        var total = await query.CountAsync(ct);
+        var page = QueueWindow.From(total, filter.Page);
+        var items = await query.OrderByDescending(x => x.Id).Skip(page.Offset).Take(QueueWindow.PageSize)
+            .Select(x => new EditorialItem(x.Id, x.Title, x.Kind, x.Status, x.AuthorId, x.ReviewNote, x.PhotoAlt, x.Category,
+                db.AuthorProfiles.Where(profile => profile.UserId == x.AuthorId).Select(profile => profile.DisplayName).FirstOrDefault()
+                ?? db.Users.Where(account => account.Id == x.AuthorId).Select(account => account.UserName).FirstOrDefault()
+                ?? "تیم نشریه")).ToListAsync(ct);
+        return new QueuePage<EditorialItem>(items, page.Number, page.TotalPages, total);
+    }
+
+    public async Task<IReadOnlyList<QueuePerson>> DeskAuthorsAsync(CancellationToken ct)
+        => await (from user in db.Users.AsNoTracking()
+                  where db.Publications.Any(item => item.AuthorId == user.Id)
+                  join person in db.AuthorProfiles on user.Id equals person.UserId into people
+                  from person in people.DefaultIfEmpty()
+                  orderby person.DisplayName ?? user.UserName, user.Id
+                  select new QueuePerson(user.Id, person.DisplayName ?? user.UserName!)).ToListAsync(ct);
 
     public async Task<IReadOnlyList<IssueItem>> OpenIssuesAsync(CancellationToken ct)
         => await db.Issues.AsNoTracking().Where(x => x.PublishedAt == null).OrderByDescending(x => x.Number)

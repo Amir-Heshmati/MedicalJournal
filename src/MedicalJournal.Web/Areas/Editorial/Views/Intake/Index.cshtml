@@ -1,13 +1,61 @@
-@model IReadOnlyList<SubmissionRow>
+@model SubmissionQueuePage
 @using MedicalJournal.Web.ViewModels
+@using System.Globalization
 @{ ViewData["Title"] = "مقالات ارسالی و داوری"; }
 <a asp-controller="Desk" asp-action="Index">بازگشت به پنل</a>
 <h1 class="mt-3">مقالات ارسالی و داوری</h1>
-@if (Model.Count == 0) { <p>مقاله‌ای برای حساب شما وجود ندارد.</p> }
-@foreach (var item in Model)
+<form asp-action="Index" method="get" class="editor-form mb-3">
+    <label for="intake-query">جستجو در عنوان یا چکیده</label>
+    <input id="intake-query" name="q" type="search" class="form-control" value="@Model.Filter.Query" maxlength="160">
+    <label for="intake-status">وضعیت مقاله</label>
+    <select id="intake-status" name="status" class="form-select">
+        <option value="">همه وضعیت‌ها</option>
+        @foreach (var status in Enum.GetValues<SubmissionStatus>())
+        {
+            <option value="@status" selected="@(Model.Filter.Status == status)">@status.Label()</option>
+        }
+    </select>
+    @if (Model.IsEditor)
+    {
+        <label for="intake-reviewer">داور</label>
+        <select id="intake-reviewer" name="reviewer" class="form-select">
+            <option value="">همه داورها</option>
+            <option value="unassigned" selected="@(Model.Filter.Reviewer == "unassigned")">بدون داور</option>
+            @foreach (var reviewer in Model.Reviewers)
+            {
+                <option value="@reviewer.Id" selected="@(Model.Filter.Reviewer == reviewer.Id)">@(reviewer.DisplayName ?? reviewer.UserName)</option>
+            }
+        </select>
+    }
+    <div class="actions">
+        <button class="btn btn-outline-secondary" type="submit">اعمال فیلتر</button>
+        <a class="text-link" asp-action="Index">پاک کردن فیلترها</a>
+    </div>
+</form>
+<p class="archive-count">@Model.Results.TotalItems مقاله</p>
+@if (Model.Results.Items.Count == 0) { <p>مقاله‌ای با این فیلترها پیدا نشد.</p> }
+@foreach (var item in Model.Results.Items)
 {
     <article class="listed">
         <h2><a asp-action="Submission" asp-route-id="@item.Id">@item.Title</a></h2>
-        <p>@item.Status.Label()</p>
+        <div class="story-meta">
+            <span>@item.Status.Label()</span>
+            @if (Model.IsEditor) { <span>داور: @(item.ReviewerName ?? "تعیین نشده")</span> }
+            <time datetime="@item.Received.ToString("O")">@item.Received.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("fa-IR"))</time>
+        </div>
     </article>
+}
+@if (Model.Results.TotalPages > 1)
+{
+    <nav class="archive-pagination" aria-label="صفحه‌بندی مقالات ارسالی">
+        @if (Model.Results.Number > 1)
+        {
+            <a asp-action="Index" asp-route-q="@Model.Filter.Query" asp-route-status="@Model.Filter.Status" asp-route-reviewer="@Model.Filter.Reviewer" asp-route-p="@(Model.Results.Number - 1)" rel="prev">صفحه قبل</a>
+        }
+        <span aria-current="page">صفحه @Model.Results.Number از @Model.Results.TotalPages</span>
+        @if (Model.Results.Number < Model.Results.TotalPages)
+        {
+            <a asp-action="Index" asp-route-q="@Model.Filter.Query" asp-route-status="@Model.Filter.Status" asp-route-reviewer="@Model.Filter.Reviewer" asp-route-p="@(Model.Results.Number + 1)" rel="next">صفحه بعد</a>
+        }
+    </nav>
 }

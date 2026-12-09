@@ -306,6 +306,37 @@ try {
         Check ($published.StatusCode -eq 200 -and $published.Content -match 'Independent Researcher' -and $published.Content -match '<li>Citation one</li>' -and $published.Content -match '<li>Citation two</li>') 'publication retains external author and individual references'
         $result=Page '/article-search?q=Uncommon' $anonymous
         Check ($result.Content -match 'Peer review fixture' -and $result.Content -match 'href="/issues/3"') 'body-only search finds published article and issue'
+        foreach ($index in 1..2) {
+            $null=Form '/Editorial/Desk/Create' $author (Page '/Editorial/Desk/Create' $author) @{
+                Title="Archive queue draft $index"; Summary='Extra queue item'; Body='Queue test'; Kind='News'
+            }
+        }
+        $editorDesk=Page '/Editorial' $editor
+        $queueAuthor=[regex]::Match($editorDesk.Content, '<option value="([^"]+)">check-author</option>').Groups[1].Value
+        Check ($queueAuthor.Length -gt 0) 'editor can select a desk author'
+        $filteredDesk=Page "/Editorial?q=Archive&author=$queueAuthor" $editor
+        Check (([regex]::Matches($filteredDesk.Content, '<article class="desk-row">')).Count -eq 10 -and $filteredDesk.Content -match 'rel="next"') 'desk search filters and pages results'
+        $deskNext=[regex]::Match($filteredDesk.Content, 'rel="next"[^>]*href="([^"]+)"|href="([^"]+)" rel="next"')
+        $deskNextUrl=[Net.WebUtility]::HtmlDecode($deskNext.Groups[1].Value+$deskNext.Groups[2].Value)
+        Check ($deskNextUrl -match 'q=Archive' -and $deskNextUrl -match "author=$queueAuthor" -and $deskNextUrl -match 'p=2') 'desk pagination preserves author and query'
+        Check (([regex]::Matches((Page $deskNextUrl $editor).Content, '<article class="desk-row">')).Count -eq 2) 'desk next page has the remaining two matches'
+        Check ((Page "/Editorial?q=Peer&author=$queueAuthor" $author).Content -notmatch 'Peer review fixture') 'author queue stays scoped to own work'
+        $assigned=Page "/Editorial/Intake?q=Peer&status=Accepted&reviewer=$reviewer" $editor
+        Check ($assigned.Content -match 'Peer review fixture' -and $assigned.Content -match 'check-author') 'intake combines title status and reviewer'
+        Check ((Page '/Editorial/Intake?q=Peer&reviewer=unassigned' $editor).Content -notmatch 'Peer review fixture') 'unassigned filter excludes assigned article'
+        foreach ($index in 1..11) {
+            $null=Form '/submit' $anonymous (Page '/submit' $anonymous) @{
+                Name='Queue writer'; Email='queue@example.test'; Title="Queue manuscript $index";
+                Summary='Queue test summary'; Body='Queue test body'
+            }
+        }
+        $intakeQueue=Page '/Editorial/Intake?q=Queue&status=Received&reviewer=unassigned' $editor
+        Check (([regex]::Matches($intakeQueue.Content, '<article class="listed">')).Count -eq 10) 'intake queue paginates filtered results'
+        $intakeNext=[regex]::Match($intakeQueue.Content, 'rel="next"[^>]*href="([^"]+)"|href="([^"]+)" rel="next"')
+        $intakeNextUrl=[Net.WebUtility]::HtmlDecode($intakeNext.Groups[1].Value+$intakeNext.Groups[2].Value)
+        Check ($intakeNextUrl -match 'q=Queue' -and $intakeNextUrl -match 'status=Received' -and $intakeNextUrl -match 'reviewer=unassigned' -and $intakeNextUrl -match 'p=2') 'intake pagination preserves all filters'
+        Check (([regex]::Matches((Page $intakeNextUrl $editor).Content, '<article class="listed">')).Count -eq 1) 'intake next page has the remaining match'
+        Check ((Page '/Editorial/Intake?q=Queue&reviewer=unassigned' $author).Content -notmatch 'Queue manuscript') 'reviewer cannot enumerate unassigned submissions'
     } finally { if(!$server.HasExited){Stop-Process -Id $server.Id} }
 } finally {
     Pop-Location

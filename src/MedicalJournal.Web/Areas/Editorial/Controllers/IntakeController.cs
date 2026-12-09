@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using MedicalJournal.Application.Publishing;
 using MedicalJournal.Domain.Content;
+using MedicalJournal.Web.Areas.Editorial.ViewModels;
 using MedicalJournal.Web.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,8 +17,17 @@ public sealed class IntakeController(IJournalIntake intake, IAuthorAccounts auth
     private bool IsEditor => User.IsInRole("Editor");
 
     [HttpGet]
-    public async Task<IActionResult> Index(CancellationToken ct)
-        => View(await intake.SubmissionsAsync(UserId, IsEditor, ct));
+    public async Task<IActionResult> Index(string? q, SubmissionStatus? status, string? reviewer, int? p, CancellationToken ct)
+    {
+        var query = q?.Trim();
+        if (!ModelState.IsValid || query?.Length > 160 || reviewer?.Length > 450 ||
+            status is { } selected && !Enum.IsDefined(selected))
+            return BadRequest();
+
+        var filter = new SubmissionFilter(query, status, IsEditor ? reviewer : null, p ?? 1);
+        return View(new SubmissionQueuePage(await intake.SubmissionsAsync(UserId, IsEditor, filter, ct), filter,
+            IsEditor, IsEditor ? await authors.ListAsync(ct) : []));
+    }
 
     [HttpGet]
     public async Task<IActionResult> Submission(int id, CancellationToken ct)

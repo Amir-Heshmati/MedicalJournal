@@ -2,7 +2,7 @@ using MedicalJournal.Domain.Content;
 
 namespace MedicalJournal.Application.Publishing;
 
-public sealed record SubmissionRow(int Id, string Title, SubmissionStatus Status);
+public sealed record SubmissionRow(int Id, string Title, SubmissionStatus Status, string? ReviewerName, DateTimeOffset Received);
 public sealed record SubmissionTracking(SubmissionStatus Status, string? DecisionNote, string Title, string Summary, string Body, string? References);
 public sealed record IssueArticleSearchHit(int Id, string Title, string Summary, int IssueId, int IssueNumber);
 
@@ -10,7 +10,7 @@ public interface IJournalIntake
 {
     Task<Guid> SubmitAsync(string name, string email, string title, string summary, string body, string? references, CancellationToken ct);
     Task<SubmissionTracking?> TrackAsync(Guid token, CancellationToken ct);
-    Task<IReadOnlyList<SubmissionRow>> SubmissionsAsync(string user, bool editor, CancellationToken ct);
+    Task<QueuePage<SubmissionRow>> SubmissionsAsync(string user, bool editor, SubmissionFilter filter, CancellationToken ct);
     Task<DeskSubmission?> SubmissionAsync(int id, string user, bool editor, CancellationToken ct);
     Task AssignAsync(int id, string reviewer, CancellationToken ct);
     Task ReviewAsync(int id, string reviewer, ReviewRecommendation recommendation, string note, CancellationToken ct);
