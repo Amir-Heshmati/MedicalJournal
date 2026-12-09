@@ -31,9 +31,15 @@ builder.Services.AddScoped<IIssueFileQueries, IssueFileQueries>();
 builder.Services.AddSingleton(TimeProvider.System);
 
 var app = builder.Build();
-if (args.Contains("--initialize"))
+var seedPresentation = args.Contains("--seed-presentation");
+if (seedPresentation && !string.Equals(connection.InitialCatalog, PresentationSetup.DatabaseName, StringComparison.OrdinalIgnoreCase))
+    throw new InvalidOperationException("Presentation samples require the dedicated presentation database.");
+
+if (args.Contains("--initialize") || seedPresentation)
 {
     await JournalSetup.InitializeAsync(app.Services, app.Configuration);
+    if (seedPresentation)
+        await PresentationSetup.SeedAsync(app.Services, app.Configuration, app.Environment.WebRootPath);
     return;
 }
 
