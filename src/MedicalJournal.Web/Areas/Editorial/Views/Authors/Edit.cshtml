@@ -1,0 +1,16 @@
+@model EditAuthorForm
+@{
+    ViewData["Title"] = "ویرایش حساب نویسنده";
+    var account = (AuthorAccount)ViewData["Account"]!;
+}
+<a asp-action="Index">بازگشت به نویسندگان</a>
+<h1 class="mt-3">ویرایش حساب نویسنده</h1>
+<p>نام کاربری: <bdi>@account.UserName</bdi></p>
+<form class="editor-form" asp-action="Edit" asp-route-id="@account.Id" method="post">
+    <div asp-validation-summary="All"></div>
+    <label asp-for="DisplayName">نام نمایشی در سایت</label>
+    <input class="form-control" asp-for="DisplayName" maxlength="120" required>
+    <label class="photo-remove"><input asp-for="Disabled"> حساب غیرفعال است</label>
+    <p>با غیرفعال کردن حساب، دسترسی نویسنده قطع می‌شود و نام او روی مطالب منتشرشده باقی می‌ماند.</p>
+    <button class="btn btn-primary" type="submit">ذخیره حساب</button>
+</form>

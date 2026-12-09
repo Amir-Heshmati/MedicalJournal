@@ -37,7 +37,9 @@ public sealed class PublicationQueries(JournalDbContext db) : IPublicationQuerie
             .Select(x => new PublicationDetail(new PublicationItem(x.Id, x.Title, x.Summary, x.Kind, x.PublishedAt, x.PhotoAlt, x.Category), x.Body,
                 db.NewsChanges.Where(change => change.PublicationId == x.Id && change.Kind == NewsChangeKind.Correction)
                     .OrderByDescending(change => change.At).ThenByDescending(change => change.Id)
-                    .Select(change => new PublicCorrection(change.Reason, change.At)).FirstOrDefault()))
+                    .Select(change => new PublicCorrection(change.Reason, change.At)).FirstOrDefault(),
+                db.AuthorProfiles.Where(profile => profile.UserId == x.AuthorId)
+                    .Select(profile => profile.DisplayName).FirstOrDefault()))
             .SingleOrDefaultAsync(ct);
 
     public async Task<IReadOnlyList<IssueItem>> IssuesAsync(CancellationToken ct)

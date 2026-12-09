@@ -23,6 +23,8 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.LoginPath = "/account/login";
     options.AccessDeniedPath = "/account/denied";
 });
+builder.Services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.Zero);
+builder.Services.AddScoped<IAuthorAccounts, AuthorAccounts>();
 builder.Services.AddScoped<IEditorialStore, EditorialStore>();
 builder.Services.AddScoped<IEditorialWorkflow, EditorialWorkflow>();
 builder.Services.AddScoped<IPublicationQueries, PublicationQueries>();

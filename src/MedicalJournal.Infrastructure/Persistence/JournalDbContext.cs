@@ -10,11 +10,16 @@ public sealed class JournalDbContext(DbContextOptions<JournalDbContext> options)
 {
     public DbSet<Publication> Publications => Set<Publication>();
     public DbSet<NewsChange> NewsChanges => Set<NewsChange>();
+    public DbSet<AuthorProfile> AuthorProfiles => Set<AuthorProfile>();
     public DbSet<Issue> Issues => Set<Issue>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        var author = builder.Entity<AuthorProfile>();
+        author.HasKey(x => x.UserId);
+        author.Property(x => x.DisplayName).HasMaxLength(120);
+        author.HasOne<IdentityUser>().WithOne().HasForeignKey<AuthorProfile>(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         var newsChange = builder.Entity<NewsChange>();
         newsChange.Property(x => x.Reason).HasMaxLength(600);
         newsChange.Property(x => x.EditorId).HasMaxLength(450);

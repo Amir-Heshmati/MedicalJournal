@@ -22,6 +22,21 @@ namespace MedicalJournal.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("MedicalJournal.Domain.Content.AuthorProfile", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("AuthorProfiles");
+                });
+
             modelBuilder.Entity("MedicalJournal.Domain.Content.Issue", b =>
                 {
                     b.Property<int>("Id")
@@ -380,6 +395,15 @@ namespace MedicalJournal.Infrastructure.Persistence.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("MedicalJournal.Domain.Content.AuthorProfile", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                        .WithOne()
+                        .HasForeignKey("MedicalJournal.Domain.Content.AuthorProfile", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("MedicalJournal.Domain.Content.NewsChange", b =>

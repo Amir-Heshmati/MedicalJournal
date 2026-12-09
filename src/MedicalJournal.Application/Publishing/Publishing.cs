@@ -3,7 +3,7 @@ using MedicalJournal.Domain.Content;
 namespace MedicalJournal.Application.Publishing;
 
 public record PublicationItem(int Id, string Title, string Summary, PublicationKind Kind, DateTimeOffset? PublishedAt, string? PhotoAlt, NewsCategory? Category);
-public record PublicationDetail(PublicationItem Item, string Body, PublicCorrection? Correction);
+public record PublicationDetail(PublicationItem Item, string Body, PublicCorrection? Correction, string? AuthorName);
 public record IssueItem(int Id, int Number, string Title, DateTimeOffset? PublishedAt, bool HasCover, bool HasPdf);
 public record IssueDetail(IssueItem Issue, IReadOnlyList<PublicationItem> Contents);
 public record EditorialItem(int Id, string Title, PublicationKind Kind, PublicationStatus Status, string AuthorId, string? ReviewNote, string? PhotoAlt, NewsCategory? Category);

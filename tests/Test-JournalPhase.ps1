@@ -217,6 +217,44 @@ try {
         Check ((Page '/news?q=Corrected' $anonymous).Content -notmatch 'Corrected research report') 'withdrawn story disappears from search'
         Check ((Page '/Editorial?status=Withdrawn' $editor).Content -match 'Corrected research report') 'withdrawn news remains in desk filter'
         Check ((Page '/issues/1' $anonymous).Content -match 'Second issue article[\s\S]*Issue article smoke') 'issue archive still preserves story order'
+        $memberPassword = [Guid]::NewGuid().ToString() + 'Aa!9'
+        $authorsUrl = '/Editorial/Authors'
+        $createAuthorUrl = "$authorsUrl/Create"
+        Check ((Page $authorsUrl $author).StatusCode -eq 403) 'author cannot manage accounts'
+        $createAuthor = Page $createAuthorUrl $editor
+        $newAuthor = @{UserName='phase-writer';DisplayName='Editorial Test Writer';Password=$memberPassword}
+        $weak = $newAuthor.Clone()
+        $weak.Password = 'weak'
+        Check ((Form $createAuthorUrl $editor $createAuthor $weak).Content -match 'validation-summary-errors') 'weak author password rejected'
+        $members = Form $createAuthorUrl $editor $createAuthor $newAuthor
+        Check ($members.Content -match 'phase-writer' -and !$members.Content.Contains($memberPassword)) 'editor creates account without displaying password'
+        Check ((Form $createAuthorUrl $editor $createAuthor $newAuthor.Clone()).Content -match 'validation-summary-errors') 'duplicate author rejected'
+        $editLinks = [regex]::Matches($members.Content, 'href="(/Editorial/Authors/Edit/[^"]+)"')
+        $editUrl = @($editLinks | ForEach-Object {$_.Groups[1].Value} | Where-Object { (Page $_ $editor).Content -match 'phase-writer' })[0]
+        Check (![string]::IsNullOrWhiteSpace($editUrl)) 'new writer can be managed'
+        $newSession = [Microsoft.PowerShell.Commands.WebRequestSession]::new()
+        $credentials = @{UserName='phase-writer';Password=$memberPassword}
+        $newLogin = Form '/account/login' $newSession (Page '/account/login' $newSession) $credentials.Clone()
+        Check ($newLogin.BaseResponse.RequestMessage.RequestUri.AbsolutePath -eq '/Editorial') 'created author can sign in'
+        $newStory = @{Title='Named writer news';Summary='Author attribution test';Body='News body';Kind='News'}
+        $null = Form '/Editorial/Desk/Create' $newSession (Page '/Editorial/Desk/Create' $newSession) $newStory
+        $null = Form '/Editorial/Desk/Change/13' $newSession (Page '/Editorial' $newSession) @{transition='Submit'}
+        $null = Form '/Editorial/Desk/Change/13' $editor (Page '/Editorial' $editor) @{transition='Approve'}
+        $null = Form '/Editorial/Desk/Change/13' $editor (Page '/Editorial' $editor) @{transition='Publish'}
+        Check ((Page '/read/13' $anonymous).Content -match 'Editorial Test Writer' -and (Page '/read/13' $anonymous).Content -notmatch 'phase-writer') 'published news displays the public name'
+        $null = Form '/Editorial/Desk/Create' $newSession (Page '/Editorial/Desk/Create' $newSession) @{Title='Named issue article';Summary='Issue attribution test';Body='Issue article body';Kind='Article';IssueId=2}
+        $null = Form '/Editorial/Desk/Change/14' $newSession (Page '/Editorial' $newSession) @{transition='Submit'}
+        $null = Form '/Editorial/Desk/Change/14' $editor (Page '/Editorial' $editor) @{transition='Approve'}
+        $null = Form '/Editorial/Desk/PublishIssue/2' $editor (Page '/Editorial/Desk/PreviewIssue/2' $editor) @{}
+        Check ((Page '/read/14' $anonymous).Content -match 'Editorial Test Writer') 'issue article displays the public name'
+        $null = Form $editUrl $editor (Page $editUrl $editor) @{DisplayName='Renamed Test Writer';Disabled='true'}
+        Check ((Page '/Editorial' $newSession).BaseResponse.RequestMessage.RequestUri.AbsolutePath -eq '/account/login') 'disabling revokes existing browser session'
+        $disabledLogin = Form '/account/login' $newSession (Page '/account/login' $newSession) $credentials.Clone()
+        Check ($disabledLogin.BaseResponse.RequestMessage.RequestUri.AbsolutePath -eq '/account/login') 'disabled account cannot sign in'
+        Check ((Page '/read/13' $anonymous).Content -match 'Renamed Test Writer' -and (Page '/read/14' $anonymous).Content -match 'Renamed Test Writer') 'disabled author retains public attribution on both publication types'
+        $null = Form $editUrl $editor (Page $editUrl $editor) @{DisplayName='Renamed Test Writer';Disabled='false'}
+        $enabledLogin = Form '/account/login' $newSession (Page '/account/login' $newSession) $credentials.Clone()
+        Check ($enabledLogin.BaseResponse.RequestMessage.RequestUri.AbsolutePath -eq '/Editorial') 'reactivated account can sign in'
     } finally { if(!$server.HasExited){Stop-Process -Id $server.Id} }
 } finally {
     Pop-Location
