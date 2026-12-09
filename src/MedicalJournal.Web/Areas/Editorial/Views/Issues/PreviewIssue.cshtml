@@ -1,6 +1,6 @@
 @model IssuePreview
 @{ ViewData["Title"] = "پیش‌نمایش شماره"; }
-<a asp-action="Index">بازگشت به پنل</a>
+<a asp-controller="Desk" asp-action="Index">بازگشت به پنل</a>
 <p class="section-title mt-3">پیش‌نمایش سردبیر · شماره @Model.Number</p>
 <h1>@Model.Title</h1>
 @if (TempData["Notice"] is string notice) { <p class="alert alert-warning" role="status">@notice</p> }

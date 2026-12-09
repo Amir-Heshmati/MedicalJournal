@@ -15,11 +15,11 @@
 <h1>پنل تیم نشریه</h1>
 @if (TempData["Notice"] is string notice) { <p class="alert alert-warning" role="status">@notice</p> }
 <div class="actions mb-4">
-    <a class="btn btn-primary" asp-action="Create">پیش‌نویس جدید</a>
+    <a class="btn btn-primary" asp-controller="Drafts" asp-action="Create">پیش‌نویس جدید</a>
     <a class="btn btn-outline-secondary" asp-controller="Intake" asp-action="Index">مقالات ارسالی و داوری</a>
     @if (Model.IsEditor)
     {
-        <a class="btn btn-outline-secondary" asp-action="CreateIssue">شماره جدید</a>
+        <a class="btn btn-outline-secondary" asp-controller="Issues" asp-action="CreateIssue">شماره جدید</a>
         <a class="btn btn-outline-secondary" asp-controller="Intake" asp-action="Messages">پیام‌های تماس</a>
         <a class="btn btn-outline-secondary" asp-controller="Authors" asp-action="Index">مدیریت نویسندگان</a>
     }
@@ -45,7 +45,7 @@
             @if (item.Category is { } category) { <p class="story-meta">@category.Label()</p> }
             @if (item.PhotoAlt is { } alt)
             {
-                <img class="editor-photo" src="@Url.Action("Photo", new { id = item.Id })" alt="@alt" loading="lazy">
+                <img class="editor-photo" src="@Url.Action("Photo", "Drafts", new { id = item.Id })" alt="@alt" loading="lazy">
             }
             @if (item.ReviewNote is { } note) { <p>نظر سردبیر: @note</p> }
             <div>@(item.Kind == PublicationKind.News ? "خبر" : "مطلب") · @StatusLabel(item.Status)</div>
@@ -53,17 +53,17 @@
         <div class="desk-actions">
         @if (Model.IsEditor && item.Kind == PublicationKind.News && item.Status is PublicationStatus.Published or PublicationStatus.Withdrawn)
         {
-            <a asp-action="ManageNews" asp-route-id="@item.Id">مدیریت خبر و سابقه تغییرات</a>
+            <a asp-controller="PublishedNews" asp-action="ManageNews" asp-route-id="@item.Id">مدیریت خبر و سابقه تغییرات</a>
         }
         @if (item.Status == PublicationStatus.Draft && item.AuthorId == Model.UserId)
         {
-            <a asp-action="Edit" asp-route-id="@item.Id">ویرایش پیش‌نویس</a>
-            <form asp-action="Change" asp-route-id="@item.Id" method="post"><button name="transition" value="Submit" class="btn btn-outline-secondary">ارسال برای بازبینی</button></form>
+            <a asp-controller="Drafts" asp-action="Edit" asp-route-id="@item.Id">ویرایش پیش‌نویس</a>
+            <form asp-controller="Drafts" asp-action="Change" asp-route-id="@item.Id" method="post"><button name="transition" value="Submit" class="btn btn-outline-secondary">ارسال برای بازبینی</button></form>
         }
         @if (Model.IsEditor && item.Status == PublicationStatus.InReview)
         {
-            <form asp-action="Change" asp-route-id="@item.Id" method="post"><button name="transition" value="Approve" class="btn btn-outline-secondary">تایید</button></form>
-            <form asp-action="RequestRevision" asp-route-id="@item.Id" method="post" class="revision-form">
+            <form asp-controller="Drafts" asp-action="Change" asp-route-id="@item.Id" method="post"><button name="transition" value="Approve" class="btn btn-outline-secondary">تایید</button></form>
+            <form asp-controller="Drafts" asp-action="RequestRevision" asp-route-id="@item.Id" method="post" class="revision-form">
                 <label for="note-@item.Id">دلیل اصلاح</label>
                 <input class="form-control" id="note-@item.Id" name="Note" required maxlength="1000">
                 <button class="btn btn-outline-secondary">درخواست اصلاح</button>
@@ -71,7 +71,7 @@
         }
         @if (Model.IsEditor && item.Status == PublicationStatus.Approved && item.Kind == PublicationKind.News)
         {
-            <form asp-action="Change" asp-route-id="@item.Id" method="post"><button name="transition" value="Publish" class="btn btn-primary">انتشار خبر</button></form>
+            <form asp-controller="Drafts" asp-action="Change" asp-route-id="@item.Id" method="post"><button name="transition" value="Publish" class="btn btn-primary">انتشار خبر</button></form>
         }
         </div>
     </article>
@@ -82,8 +82,8 @@
     @foreach (var issue in Model.Issues)
     {
         <div class="desk-row"><span>@issue.Number · @issue.Title</span>
-            <a asp-action="Files" asp-route-id="@issue.Id">جلد و PDF</a>
-            <a asp-action="PreviewIssue" asp-route-id="@issue.Id">ترتیب مطالب و پیش‌نمایش</a>
+            <a asp-controller="Issues" asp-action="Files" asp-route-id="@issue.Id">جلد و PDF</a>
+            <a asp-controller="Issues" asp-action="PreviewIssue" asp-route-id="@issue.Id">ترتیب مطالب و پیش‌نمایش</a>
         </div>
     }
 }

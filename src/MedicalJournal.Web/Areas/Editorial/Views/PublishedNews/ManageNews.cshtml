@@ -1,7 +1,7 @@
 @model PublishedNewsEdit
 @using System.Globalization
 @{ ViewData["Title"] = "مدیریت خبر منتشرشده"; }
-<a asp-action="Index">بازگشت به پنل</a>
+<a asp-controller="Desk" asp-action="Index">بازگشت به پنل</a>
 <h1 class="mt-3">@Model.Title</h1>
 @if (TempData["Notice"] is string notice) { <p class="alert alert-info" role="status">@notice</p> }
 @if (Model.Status == PublicationStatus.Published)
