@@ -1,0 +1,18 @@
+@{ ViewData["Title"] = "همکاری با نشریه"; }
+<article class="reading">
+    <h1>همکاری با نشریه</h1>
+    <p class="deck">می‌توانید یک خبر پزشکی یا مطلبی برای یکی از شماره‌های باز آماده کنید.</p>
+    <ol>
+        <li><strong>دریافت حساب نویسنده</strong><p>برای دریافت حساب با سردبیر نشریه هماهنگ کنید. حساب نویسنده در پنل سردبیر ساخته می‌شود.</p></li>
+        <li><strong>آماده‌کردن پیش‌نویس</strong><p>عنوان، خلاصه و متن را وارد کنید. برای خبر می‌توانید دسته و عکس با توضیح جایگزین انتخاب کنید. اگر مطلب برای یک شماره است، شماره باز را انتخاب کنید.</p></li>
+        <li><strong>ارسال برای بازبینی</strong><p>پیش‌نویس را برای سردبیر بفرستید. اگر مطلب برای اصلاح برگشت، توضیح سردبیر را در پنل ببینید و نسخه اصلاح‌شده را دوباره بفرستید.</p></li>
+    </ol>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <a class="btn btn-primary" asp-area="Editorial" asp-controller="Desk" asp-action="Index">رفتن به پنل نشریه</a>
+    }
+    else
+    {
+        <a class="btn btn-primary" asp-controller="Account" asp-action="Login">ورود تیم نشریه</a>
+    }
+</article>

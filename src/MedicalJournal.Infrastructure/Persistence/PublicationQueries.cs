@@ -39,7 +39,7 @@ public sealed class PublicationQueries(JournalDbContext db) : IPublicationQuerie
                     .OrderByDescending(change => change.At).ThenByDescending(change => change.Id)
                     .Select(change => new PublicCorrection(change.Reason, change.At)).FirstOrDefault(),
                 db.AuthorProfiles.Where(profile => profile.UserId == x.AuthorId)
-                    .Select(profile => profile.DisplayName).FirstOrDefault()))
+                    .Select(profile => profile.DisplayName).FirstOrDefault(), x.IssueId))
             .SingleOrDefaultAsync(ct);
 
     public async Task<IReadOnlyList<IssueItem>> IssuesAsync(CancellationToken ct)
@@ -53,7 +53,9 @@ public sealed class PublicationQueries(JournalDbContext db) : IPublicationQuerie
 
         var items = await Published.Where(x => x.IssueId == id)
             .OrderBy(x => x.IssuePosition ?? int.MaxValue).ThenBy(x => x.Id)
-            .Select(x => new PublicationItem(x.Id, x.Title, x.Summary, x.Kind, x.PublishedAt, x.PhotoAlt, x.Category)).ToListAsync(ct);
+            .Select(x => new IssueContentItem(x.Id, x.Title, x.Summary,
+                db.AuthorProfiles.Where(profile => profile.UserId == x.AuthorId)
+                    .Select(profile => profile.DisplayName).FirstOrDefault())).ToListAsync(ct);
 
         return new IssueDetail(issue, items);
     }

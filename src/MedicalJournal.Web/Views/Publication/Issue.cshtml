@@ -1,11 +1,32 @@
 @model MedicalJournal.Application.Publishing.IssueDetail
+@using System.Globalization
 @{ ViewData["Title"] = Model.Issue.Title; }
-<p class="section-title">شماره @Model.Issue.Number</p>
-<h1>@Model.Issue.Title</h1>
-@if (Model.Issue.HasCover) { <img class="issue-image issue-image-detail" src="@Url.Action("Cover", new { id = Model.Issue.Id })" alt="جلد شماره @Model.Issue.Number"> }
-@if (Model.Issue.HasPdf) { <p><a asp-action="Pdf" asp-route-id="@Model.Issue.Id">دانلود PDF شماره</a></p> }
-<h2 class="mt-4">فهرست مطالب</h2>
-@foreach (var article in Model.Contents)
-{
-    <article class="listed"><h3><a asp-action="Read" asp-route-id="@article.Id">@article.Title</a></h3><p>@article.Summary</p></article>
-}
+<article class="reading">
+    <a class="text-link" asp-action="Issues">آرشیو شماره‌ها</a>
+    <h1>@Model.Issue.Title</h1>
+    <div class="story-meta">
+        <span>شماره @Model.Issue.Number</span>
+        @if (Model.Issue.PublishedAt is { } date)
+        {
+            <time datetime="@date.ToString("O")">@date.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("fa-IR"))</time>
+        }
+        <span>@Model.Contents.Count مطلب</span>
+    </div>
+    @if (Model.Issue.HasCover)
+    {
+        <img class="issue-image issue-image-detail mt-3" src="@Url.Action("Cover", new { id = Model.Issue.Id })" alt="جلد شماره @Model.Issue.Number">
+    }
+    @if (Model.Issue.HasPdf)
+    {
+        <a class="btn btn-outline-secondary mt-2" asp-action="Pdf" asp-route-id="@Model.Issue.Id">دانلود PDF شماره</a>
+    }
+    <h2 class="mt-4">فهرست مطالب</h2>
+    @foreach (var article in Model.Contents)
+    {
+        <article class="listed">
+            <h3><a asp-action="Read" asp-route-id="@article.Id">@article.Title</a></h3>
+            <div class="story-meta">نویسنده: @(article.AuthorName ?? "تیم نشریه")</div>
+            <p>@article.Summary</p>
+        </article>
+    }
+</article>

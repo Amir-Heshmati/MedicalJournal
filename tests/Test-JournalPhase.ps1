@@ -255,6 +255,17 @@ try {
         $null = Form $editUrl $editor (Page $editUrl $editor) @{DisplayName='Renamed Test Writer';Disabled='false'}
         $enabledLogin = Form '/account/login' $newSession (Page '/account/login' $newSession) $credentials.Clone()
         Check ($enabledLogin.BaseResponse.RequestMessage.RequestUri.AbsolutePath -eq '/Editorial') 'reactivated account can sign in'
+        $about = Page '/about' $anonymous
+        Check ($about.StatusCode -eq 200 -and $about.Content -match 'aria-current="page" href="/about"|href="/about"[^>]*aria-current="page"') 'about page marks navigation active'
+        Check ($about.Content -match 'href="/contribute"' -and $about.Content -match 'href="/issues"') 'about links to contribution guidance and issues'
+        $participation = Page '/contribute' $anonymous
+        Check ($participation.StatusCode -eq 200 -and $participation.Content -match 'href="/account/login"' -and $participation.Content -match 'دریافت حساب نویسنده') 'public collaboration guide leads to local sign in'
+        $signedInGuide = Page '/contribute' $newSession
+        Check ($signedInGuide.Content -match 'href="/Editorial"') 'signed-in collaboration guide leads to the desk'
+        $namedIssue = Page '/issues/2' $anonymous
+        Check ($namedIssue.Content -match 'Named issue article' -and $namedIssue.Content -match 'Renamed Test Writer' -and $namedIssue.Content -match '<time datetime=') 'issue lists authors and publication date'
+        Check ((Page '/read/14' $anonymous).Content -match 'href="/issues/2"') 'article links back to its issue'
+        Check ((Page '/issues' $anonymous).Content -match '<time datetime=') 'issue archive shows release dates'
     } finally { if(!$server.HasExited){Stop-Process -Id $server.Id} }
 } finally {
     Pop-Location

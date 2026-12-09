@@ -15,6 +15,7 @@
         var action = ViewContext.RouteData.Values["action"]?.ToString();
         var area = ViewContext.RouteData.Values["area"]?.ToString();
         var isHome = controller == "Home";
+        var isJournal = controller == "Journal";
         var isNews = controller == "Publication" && action == "News";
         var isArchive = controller == "Publication" && action is "Issue" or "Issues";
     }
@@ -35,6 +36,7 @@
                 <a asp-area="" asp-controller="Home" asp-action="Index" aria-current="@(isHome ? "page" : null)">صفحه اول</a>
                 <a asp-area="" asp-controller="Publication" asp-action="News" aria-current="@(isNews ? "page" : null)"><img class="nav-icon" src="~/media/news.png" alt="" width="20" height="20"> اخبار پزشکی</a>
                 <a asp-area="" asp-controller="Publication" asp-action="Issues" aria-current="@(isArchive ? "page" : null)"><img class="nav-icon" src="~/media/archive.png" alt="" width="20" height="20"> آرشیو نشریه</a>
+                <a asp-area="" asp-controller="Journal" asp-action="About" aria-current="@(isJournal ? "page" : null)">درباره و همکاری</a>
             </nav>
             <form class="masthead-search search-box" asp-area="" asp-controller="Publication" asp-action="News" method="get" role="search">
                 <label class="visually-hidden" for="header-query">جستجو در خبرها</label>
@@ -74,6 +76,8 @@
                 </nav>
                 <nav aria-label="دسترسی تیم نشریه">
                     <strong>تیم نشریه</strong>
+                    <a asp-area="" asp-controller="Journal" asp-action="About">درباره نشریه</a>
+                    <a asp-area="" asp-controller="Journal" asp-action="Contribute">راهنمای همکاری</a>
                     @if (User.Identity?.IsAuthenticated == true)
                     {
                         <a asp-area="Editorial" asp-controller="Desk" asp-action="Index">ورود به پنل</a>
