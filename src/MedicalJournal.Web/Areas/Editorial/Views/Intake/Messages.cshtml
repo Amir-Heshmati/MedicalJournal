@@ -1,4 +1,4 @@
-@model IReadOnlyList<ContactMessage>
+@model QueuePage<ContactMessage>
 @{ ViewData["Title"] = "پیام‌های تماس"; }
 <a asp-controller="Desk" asp-action="Index">بازگشت به پنل</a>
 <h1 class="mt-3">پیام‌های تماس</h1>
@@ -6,8 +6,8 @@
 {
     <p class="alert alert-warning" role="status">@notice</p>
 }
-@if (Model.Count == 0) { <p>هنوز پیامی ثبت نشده است.</p> }
-@foreach (var item in Model)
+@if (Model.Items.Count == 0) { <p>هنوز پیامی ثبت نشده است.</p> }
+@foreach (var item in Model.Items)
 {
     <article class="listed">
         <h2>@item.Subject</h2>
@@ -15,7 +15,7 @@
         <div class="article-body mb-2">@item.Body</div>
         @if (item.ReadAt is null)
         {
-            <form asp-action="MarkRead" asp-route-id="@item.Id" method="post"><button class="btn btn-outline-secondary">علامت خوانده‌شده</button></form>
+            <form asp-action="MarkRead" asp-route-id="@item.Id" asp-route-p="@(Model.Number > 1 ? Model.Number : (int?)null)" method="post"><button class="btn btn-outline-secondary">علامت خوانده‌شده</button></form>
         }
         else { <small>خوانده‌شده</small> }
         @if (item.RepliedAt is { } repliedAt)
@@ -26,7 +26,7 @@
         }
         else if (item.TrackingToken is not null)
         {
-            <form asp-action="Reply" asp-route-id="@item.Id" method="post" class="editor-form mt-3">
+            <form asp-action="Reply" asp-route-id="@item.Id" asp-route-p="@(Model.Number > 1 ? Model.Number : (int?)null)" method="post" class="editor-form mt-3">
                 <label for="contact-reply-@item.Id">پاسخ در صفحه پیگیری</label>
                 <textarea id="contact-reply-@item.Id" name="Text" class="form-control" rows="3" maxlength="4000" required></textarea>
                 <button class="btn btn-primary" type="submit">ثبت پاسخ</button>
@@ -37,4 +37,18 @@
             <p class="small">این پیام پیش از فعال شدن پیگیری آنلاین ثبت شده است.</p>
         }
     </article>
+}
+@if (Model.TotalPages > 1)
+{
+    <nav class="archive-pagination" aria-label="صفحه‌بندی پیام‌های تماس">
+        @if (Model.Number > 1)
+        {
+            <a asp-action="Messages" asp-route-p="@(Model.Number - 1)" rel="prev">صفحه قبل</a>
+        }
+        <span aria-current="page">صفحه @Model.Number از @Model.TotalPages</span>
+        @if (Model.Number < Model.TotalPages)
+        {
+            <a asp-action="Messages" asp-route-p="@(Model.Number + 1)" rel="next">صفحه بعد</a>
+        }
+    </nav>
 }

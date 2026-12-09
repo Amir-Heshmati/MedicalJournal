@@ -133,9 +133,15 @@ public sealed class JournalIntake(JournalDbContext db, IAuthorAccounts authors, 
         await SaveChangesWithConcurrencyCheckAsync(ct);
     }
 
-    public async Task<IReadOnlyList<ContactMessage>> MessagesAsync(CancellationToken ct)
-        => await db.ContactMessages.AsNoTracking().OrderBy(x => x.ReadAt != null)
-            .ThenByDescending(x => x.Id).Take(100).ToListAsync(ct);
+    public async Task<QueuePage<ContactMessage>> MessagesAsync(int requestedPage, CancellationToken ct)
+    {
+        var query = db.ContactMessages.AsNoTracking();
+        var total = await query.CountAsync(ct);
+        var page = QueueWindow.From(total, requestedPage);
+        var items = await query.OrderBy(x => x.ReadAt != null).ThenByDescending(x => x.Id)
+            .Skip(page.Offset).Take(QueueWindow.PageSize).ToListAsync(ct);
+        return new QueuePage<ContactMessage>(items, page.Number, page.TotalPages, total);
+    }
 
     public async Task MarkReadAsync(int id, CancellationToken ct)
     {

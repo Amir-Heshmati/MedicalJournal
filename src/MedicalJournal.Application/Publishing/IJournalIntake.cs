@@ -25,6 +25,6 @@ public interface IJournalIntake
     Task<ContactTracking?> TrackContactAsync(Guid token, CancellationToken ct);
     Task<int> UnreadContactsAsync(CancellationToken ct);
     Task ReplyToContactAsync(int id, string reply, CancellationToken ct);
-    Task<IReadOnlyList<ContactMessage>> MessagesAsync(CancellationToken ct);
+    Task<QueuePage<ContactMessage>> MessagesAsync(int requestedPage, CancellationToken ct);
     Task MarkReadAsync(int id, CancellationToken ct);
 }

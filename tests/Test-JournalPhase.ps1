@@ -464,6 +464,30 @@ try {
         Check ($released -and (Page '/read/18' $anonymous).StatusCode -eq 200) 'worker releases overdue news and complete issue after restart'
         Check ((Page '/read/16' $anonymous).StatusCode -eq 404) 'cancelled news remains private after worker restart'
         Check ((Page '/news?q=Archive+queue+draft+2' $anonymous).Content -match 'Archive queue draft 2') 'scheduled news appears in public search'
+        sqlcmd -S localhost -E -C -b -I -d $db -Q "WITH numbers AS (SELECT TOP (101) ROW_NUMBER() OVER (ORDER BY object_id) AS n FROM sys.all_objects) INSERT dbo.ContactMessages (Name, Email, Subject, Body, Received, ReadAt, TrackingToken) SELECT 'Inbox visitor', 'inbox@example.test', CONCAT('Inbox fixture ', n, '.'), 'Test text', SYSDATETIMEOFFSET(), CASE WHEN n > 1 THEN SYSDATETIMEOFFSET() END, NEWID() FROM numbers ORDER BY n;"
+        $inboxPath='/Editorial/Intake/Messages'
+        $firstInbox=Page $inboxPath $editor
+        Check (([regex]::Matches($firstInbox.Content, '<article class="listed">')).Count -eq 10 -and $firstInbox.Content -match 'rel="next"' -and $firstInbox.Content -notmatch 'rel="prev"') 'inbox shows ten messages and a next page'
+        $unreadIndex=$firstInbox.Content.IndexOf('Inbox fixture 1.')
+        $newestIndex=$firstInbox.Content.IndexOf('Inbox fixture 101.')
+        Check ($unreadIndex -ge 0 -and $newestIndex -gt $unreadIndex) 'unread messages stay ahead of newer read messages'
+        $lastInbox=Page "${inboxPath}?p=11" $editor
+        Check (([regex]::Matches($lastInbox.Content, '<article class="listed">')).Count -eq 2 -and $lastInbox.Content -match 'Local contact check' -and $lastInbox.Content -match 'rel="prev"' -and $lastInbox.Content -notmatch 'rel="next"') 'inbox reaches messages beyond the former hundred-message limit'
+        $clampedInbox=Page "${inboxPath}?p=999" $editor
+        Check ($clampedInbox.Content -match 'صفحه 11 از 11') 'inbox clamps out-of-range pages'
+        Check ((Page "${inboxPath}?p=invalid" $editor).StatusCode -eq 400 -and (Page "${inboxPath}?p=11" $author).StatusCode -eq 403) 'inbox rejects malformed pages and preserves editor access'
+        $replyLink=[regex]::Match($lastInbox.Content, 'action="(/Editorial/Intake/Reply/\d+\?p=11)"').Groups[1].Value
+        Check ($replyLink.Length -gt 0) 'reply form carries the inbox page'
+        $replyFromLast=Form $replyLink $editor $lastInbox @{Text='Reply on page eleven'}
+        Check ($replyFromLast.BaseResponse.RequestMessage.RequestUri.Query -eq '?p=11' -and $replyFromLast.Content -match 'Reply on page eleven') 'reply keeps the editor on the current inbox page'
+
+        sqlcmd -S localhost -E -C -b -I -d $db -Q "WITH nextUnread AS (SELECT TOP (12) ReadAt FROM dbo.ContactMessages WHERE Subject LIKE 'Inbox fixture %' AND RepliedAt IS NULL ORDER BY Id DESC) UPDATE nextUnread SET ReadAt=NULL;"
+        $secondInbox=Page "${inboxPath}?p=2" $editor
+        $readLink=[regex]::Match($secondInbox.Content, 'action="(/Editorial/Intake/MarkRead/\d+\?p=2)"').Groups[1].Value
+        Check ($readLink.Length -gt 0) 'mark-read form carries the inbox page'
+        $readFromSecond=Form $readLink $editor $secondInbox @{}
+        Check ($readFromSecond.BaseResponse.RequestMessage.RequestUri.Query -eq '?p=2' -and !$readFromSecond.Content.Contains($readLink)) 'marking a message read keeps the current inbox page'
+
         if ($VerifyRecovery) {
             $databaseScript=Join-Path $root 'scripts/JournalDatabase.ps1'
             $recoveryBackup=& $databaseScript -BackupDatabase $db

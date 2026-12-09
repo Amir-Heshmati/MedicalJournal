@@ -62,18 +62,27 @@ public sealed class IntakeController(IJournalIntake intake, IAuthorAccounts auth
         => ApplyAsync(id, () => intake.RequestRevisionAsync(id, form.Note, ct));
 
     [Authorize(Roles = "Editor"), HttpGet]
-    public async Task<IActionResult> Messages(CancellationToken ct) => View(await intake.MessagesAsync(ct));
+    public async Task<IActionResult> Messages(int? p, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest();
+
+        return View(await intake.MessagesAsync(p ?? 1, ct));
+    }
 
     [Authorize(Roles = "Editor"), HttpPost]
-    public async Task<IActionResult> MarkRead(int id, CancellationToken ct)
+    public async Task<IActionResult> MarkRead(int id, int? p, CancellationToken ct)
     {
+        if (!ModelState.IsValid)
+            return BadRequest();
+
         try { await intake.MarkReadAsync(id, ct); }
         catch (KeyNotFoundException) { return NotFound(); }
-        return RedirectToAction(nameof(Messages));
+        return RedirectToAction(nameof(Messages), new { p });
     }
 
     [Authorize(Roles = "Editor"), HttpPost, RequestSizeLimit(64 * 1024)]
-    public async Task<IActionResult> Reply(int id, ContactReplyForm form, CancellationToken ct)
+    public async Task<IActionResult> Reply(int id, int? p, ContactReplyForm form, CancellationToken ct)
     {
         if (!ModelState.IsValid)
             return BadRequest("متن پاسخ را وارد کنید.");
@@ -81,7 +90,7 @@ public sealed class IntakeController(IJournalIntake intake, IAuthorAccounts auth
         try { await intake.ReplyToContactAsync(id, form.Text, ct); }
         catch (KeyNotFoundException) { return NotFound(); }
         catch (InvalidOperationException ex) { TempData["ContactNotice"] = ex.Message; }
-        return RedirectToAction(nameof(Messages));
+        return RedirectToAction(nameof(Messages), new { p });
     }
 
     private async Task<IActionResult> ApplyAsync(int id, Func<Task> operation)
