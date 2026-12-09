@@ -367,7 +367,15 @@ try {
         $null=Form '/Editorial/Desk/PublishIssue/3' $editor (Page '/Editorial/Desk/PreviewIssue/3' $editor) @{}
         $published=Page '/read/15' $anonymous
         Check ($published.StatusCode -eq 200 -and $published.Content -match 'Independent Researcher' -and $published.Content -match '<li>Citation one</li>' -and $published.Content -match '<li>Citation two</li>') 'publication retains external author and individual references'
-        $result=Page '/article-search?q=Uncommon' $anonymous
+        $archive = Page '/issues' $anonymous
+        $articleSearchLink = [regex]::Match($archive.Content, '<a[^>]+href="([^"]+)"[^>]*>جستجو در متن مطالب شماره‌ها').Groups[1].Value
+        Check ($articleSearchLink -eq '/article-search') 'archive links to article search'
+        $articleSearch = Page $articleSearchLink $anonymous
+        Check ($articleSearch.BaseResponse.RequestMessage.RequestUri.AbsolutePath -eq '/article-search' -and
+            $articleSearch.Content -match '<form[^>]+action="/article-search"' -and
+            $articleSearch.Content -match '<a[^>]+aria-current="page"[^>]+href="/issues"' -and
+            $articleSearch.Content -notmatch '<a[^>]+aria-current="page"[^>]+href="/about"') 'article search opens its form and stays in archive navigation'
+        $result=Page "${articleSearchLink}?q=Uncommon" $anonymous
         Check ($result.Content -match 'Peer review fixture' -and $result.Content -match 'href="/issues/3"') 'body-only search finds published article and issue'
         foreach ($index in 1..2) {
             $null=Form '/Editorial/Desk/Create' $author (Page '/Editorial/Desk/Create' $author) @{

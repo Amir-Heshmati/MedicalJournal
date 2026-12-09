@@ -17,9 +17,10 @@
         var action = ViewContext.RouteData.Values["action"]?.ToString();
         var area = ViewContext.RouteData.Values["area"]?.ToString();
         var isHome = controller == "Home";
-        var isJournal = controller == "Journal";
+        var isArticleSearch = controller == "Journal" && action == "ArticleSearch";
+        var isJournal = controller == "Journal" && !isArticleSearch;
         var isNews = controller == "Publication" && action == "News";
-        var isArchive = controller == "Publication" && action is "Issue" or "Issues";
+        var isArchive = isArticleSearch || (controller == "Publication" && action is "Issue" or "Issues");
     }
     <a class="visually-hidden-focusable skip-link" href="#main">رفتن به محتوا</a>
     <header class="site-header">
