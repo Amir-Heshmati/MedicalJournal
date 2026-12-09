@@ -1,0 +1,14 @@
+@model MedicalJournal.Application.Publishing.IssueItem
+<div class="issue-artwork">
+    @if (Model.HasCover)
+    {
+        <img src="@Url.Action("Cover", "Publication", new { id = Model.Id })" alt="" width="360" height="450" loading="lazy" decoding="async">
+    }
+    else
+    {
+        <div class="issue-cover-type" aria-hidden="true">
+            <span>نشریه پزشکی</span>
+            <strong>@Model.Title</strong>
+        </div>
+    }
+</div>

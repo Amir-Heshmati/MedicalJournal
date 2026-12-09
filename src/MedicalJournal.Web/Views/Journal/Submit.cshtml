@@ -2,7 +2,10 @@
 @{ ViewData["Title"] = "ارسال مقاله"; }
 <h1>ارسال مقاله برای داوری</h1>
 <form asp-action="Submit" method="post" class="editor-form">
-    <div asp-validation-summary="All"></div>
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div asp-validation-summary="All"></div>
+    }
     <label asp-for="Name">نام نویسنده</label><input asp-for="Name" class="form-control" maxlength="120" required>
     <label asp-for="Email">ایمیل نویسنده</label><input asp-for="Email" type="email" class="form-control" maxlength="254" required>
     <label asp-for="Title">عنوان مقاله</label><input asp-for="Title" class="form-control" maxlength="180" required>

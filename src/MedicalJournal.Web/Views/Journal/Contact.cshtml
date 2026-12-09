@@ -3,7 +3,10 @@
 <h1>تماس با نشریه</h1>
 <p>پس از ارسال، نشانی خصوصی پیگیری را نگه دارید تا پاسخ را در همین سایت ببینید.</p>
 <form asp-action="Contact" method="post" class="editor-form">
-    <div asp-validation-summary="All"></div>
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div asp-validation-summary="All"></div>
+    }
     <label asp-for="Name">نام</label><input asp-for="Name" class="form-control" maxlength="120" required>
     <label asp-for="Email">ایمیل تماس</label><input asp-for="Email" type="email" class="form-control" maxlength="254" required>
     <label asp-for="Subject">موضوع</label><input asp-for="Subject" class="form-control" maxlength="180" required>

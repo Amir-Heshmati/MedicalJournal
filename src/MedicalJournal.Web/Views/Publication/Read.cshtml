@@ -2,7 +2,7 @@
 @using MedicalJournal.Web.ViewModels
 @using System.Globalization
 @{ ViewData["Title"] = Model.Item.Title; }
-<article class="reading">
+<article class="reading publication-reading">
     @if (Model.IssueId is { } issueId)
     {
         <a class="text-link" asp-action="Issue" asp-route-id="@issueId">بازگشت به فهرست شماره</a>

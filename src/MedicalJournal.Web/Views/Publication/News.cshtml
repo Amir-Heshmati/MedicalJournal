@@ -3,7 +3,9 @@
 @using MedicalJournal.Web.ViewModels
 @using System.Globalization
 @{ ViewData["Title"] = "اخبار پزشکی"; }
-<h1>اخبار پزشکی</h1>
+<header class="archive-heading">
+    <h1>اخبار پزشکی</h1>
+</header>
 <form asp-action="News" method="get" class="search-form news-filters" aria-label="فیلتر اخبار">
     <div class="news-category-filter">
         <label for="category">دسته</label>
@@ -15,10 +17,12 @@
             }
         </select>
     </div>
-    <label for="q">جستجو در خبرها</label>
-    <div class="search-box">
-        <input class="form-control" type="search" id="q" name="q" value="@Model.Query" maxlength="160">
-        <button class="btn btn-primary" type="submit">اعمال فیلتر</button>
+    <div class="news-query-filter">
+        <label for="q">جستجو در خبرها</label>
+        <div class="search-box">
+            <input class="form-control" type="search" id="q" name="q" value="@Model.Query" maxlength="160">
+            <button class="btn btn-primary" type="submit">اعمال فیلتر</button>
+        </div>
     </div>
     @if (Model.Category is not null || !string.IsNullOrEmpty(Model.Query))
     {
@@ -33,23 +37,31 @@ else
 {
     var persian = CultureInfo.GetCultureInfo("fa-IR");
     <p class="archive-count">@Model.Results.TotalItems خبر</p>
-    @foreach (var article in Model.Results.Items)
-    {
-        <article class="listed archive-story">
-            <div class="story-meta">
-                @if (article.Category is { } category)
+    <div class="news-card-grid">
+        @foreach (var article in Model.Results.Items)
+        {
+            <article class="archive-story">
+                @if (article.PhotoAlt is { } alt)
                 {
-                    <a asp-action="News" asp-route-category="@category">@category.Label()</a>
+                    <img class="archive-photo" src="@Url.Action("Photo", new { id = article.Id })" alt="@alt" loading="lazy" decoding="async">
                 }
-                @if (article.PublishedAt is { } date)
-                {
-                    <time datetime="@date.ToString("O")">@date.ToString("d MMMM yyyy", persian)</time>
-                }
-            </div>
-            <h2><a asp-action="Read" asp-route-id="@article.Id">@article.Title</a></h2>
-            <p>@article.Summary</p>
-        </article>
-    }
+                <div class="archive-story-copy">
+                    <div class="story-meta">
+                        @if (article.Category is { } category)
+                        {
+                            <a asp-action="News" asp-route-category="@category">@category.Label()</a>
+                        }
+                        @if (article.PublishedAt is { } date)
+                        {
+                            <time datetime="@date.ToString("O")">@date.ToString("d MMMM yyyy", persian)</time>
+                        }
+                    </div>
+                    <h2><a asp-action="Read" asp-route-id="@article.Id">@article.Title</a></h2>
+                    <p>@article.Summary</p>
+                </div>
+            </article>
+        }
+    </div>
     @if (Model.Results.TotalPages > 1)
     {
         <nav class="archive-pagination" aria-label="صفحه‌بندی اخبار">

@@ -9,7 +9,6 @@
 <h1 class="visually-hidden">صفحه اول نشریه پزشکی</h1>
 <div class="newsroom">
     <section class="top-story" aria-labelledby="top-story-title">
-        <h2 class="news-heading" id="top-story-title">خبر اول</h2>
         @if (Model.News.FirstOrDefault() is { } lead)
         {
             <article>
@@ -19,68 +18,42 @@
                         <img src="@Url.Action("Photo", "Publication", new { id = lead.Id })" alt="@alt" fetchpriority="high">
                     </figure>
                 }
-                <h3><a asp-controller="Publication" asp-action="Read" asp-route-id="@lead.Id">@lead.Title</a></h3>
-                <p>@lead.Summary</p>
-                <div class="story-meta">
+                <div class="top-story-copy">
+                    <div class="lead-label">
+                        <h2 id="top-story-title">خبر اول</h2>
+                        @if (lead.PublishedAt is { } date)
+                        {
+                            <time datetime="@date.ToString("O")">@DateLabel(date)</time>
+                        }
+                    </div>
+                    <h3><a asp-controller="Publication" asp-action="Read" asp-route-id="@lead.Id">@lead.Title</a></h3>
+                    <p>@lead.Summary</p>
                     @if (lead.Category is { } category)
                     {
-                        <a asp-controller="Publication" asp-action="News" asp-route-category="@category">@category.Label()</a>
-                    }
-                    @if (lead.PublishedAt is { } date)
-                    {
-                        <time datetime="@date.ToString("O")">@DateLabel(date)</time>
+                        <a class="lead-category" asp-controller="Publication" asp-action="News" asp-route-category="@category">@category.Label()</a>
                     }
                 </div>
             </article>
         }
         else
         {
-            <p class="news-empty">هنوز خبری منتشر نشده است.</p>
+            <div class="top-story-copy">
+                <h2 id="top-story-title">خبر اول</h2>
+                <p>هنوز خبری منتشر نشده است.</p>
+            </div>
         }
     </section>
-    <section class="headline-feed" aria-labelledby="headline-feed-title">
-        <div class="news-heading">
-            <h2 id="headline-feed-title">تازه‌ترین خبرها</h2>
-            <a asp-controller="Publication" asp-action="News">همه خبرها</a>
-        </div>
-        @if (Model.News.Count > 1)
-        {
-            <ul class="headline-list">
-                @foreach (var item in Model.News.Skip(1))
-                {
-                    <li>
-                        <a asp-controller="Publication" asp-action="Read" asp-route-id="@item.Id">@item.Title</a>
-                        @if (item.PublishedAt is { } date)
-                        {
-                            <time datetime="@date.ToString("O")">@DateLabel(date)</time>
-                        }
-                    </li>
-                }
-            </ul>
-        }
-        else
-        {
-            <p class="news-empty">@(Model.News.Count == 0 ? "خبرهای تازه پس از انتشار اینجا نمایش داده می‌شوند." : "خبر دیگری منتشر نشده است.")</p>
-        }
-    </section>
+
     <aside class="issue-sidebar" aria-labelledby="latest-issue">
         <h2 class="news-heading" id="latest-issue">شماره جاری</h2>
         @if (Model.LatestIssue is { } issue)
         {
             <a class="issue-cover" asp-controller="Publication" asp-action="Issue" asp-route-id="@issue.Id">
-                @if (issue.HasCover)
-                {
-                    <img class="issue-image" src="@Url.Action("Cover", "Publication", new { id = issue.Id })" alt="">
-                }
-                else
-                {
-                    <div class="journal-cover" aria-hidden="true">
-                        <span>نشریه پزشکی</span>
-                        <strong>@issue.Title</strong>
-                        <small>شماره @issue.Number</small>
-                    </div>
-                }
-                <div class="issue-caption"><strong>@issue.Title</strong><span>فهرست مطالب شماره</span></div>
+                <partial name="_IssueArtwork" model="issue" />
+                <div class="issue-caption">
+                    <span>شماره @issue.Number</span>
+                    <strong>@issue.Title</strong>
+                </div>
             </a>
         }
         else
@@ -89,4 +62,49 @@
         }
         <a class="text-link issue-archive" asp-controller="Publication" asp-action="Issues">آرشیو نشریه <span aria-hidden="true">←</span></a>
     </aside>
+
+    <section class="headline-feed" aria-labelledby="headline-feed-title">
+        <div class="news-heading">
+            <h2 id="headline-feed-title">تازه‌ترین خبرها</h2>
+            <a class="text-link" asp-controller="Publication" asp-action="News">همه خبرها <span aria-hidden="true">←</span></a>
+        </div>
+        @if (Model.News.Count > 1)
+        {
+            var latestNews = Model.News.Skip(1).ToList();
+            <div class="headline-grid">
+                @foreach (var item in latestNews.Take(3))
+                {
+                    <article class="headline-feature">
+                        @if (item.PhotoAlt is { } alt)
+                        {
+                            <img class="headline-photo" src="@Url.Action("Photo", "Publication", new { id = item.Id })" alt="@alt" loading="lazy" decoding="async">
+                        }
+                        <div class="headline-copy">
+                            <div class="story-meta">
+                                @if (item.Category is { } category) { <span>@category.Label()</span> }
+                                @if (item.PublishedAt is { } date) { <time datetime="@date.ToString("O")">@DateLabel(date)</time> }
+                            </div>
+                            <h3><a asp-controller="Publication" asp-action="Read" asp-route-id="@item.Id">@item.Title</a></h3>
+                        </div>
+                    </article>
+                }
+            </div>
+            @if (latestNews.Count > 3)
+            {
+                <ul class="headline-list">
+                    @foreach (var item in latestNews.Skip(3))
+                    {
+                        <li>
+                            <a asp-controller="Publication" asp-action="Read" asp-route-id="@item.Id">@item.Title</a>
+                            @if (item.PublishedAt is { } date) { <time datetime="@date.ToString("O")">@DateLabel(date)</time> }
+                        </li>
+                    }
+                </ul>
+            }
+        }
+        else
+        {
+            <p class="news-empty">@(Model.News.Count == 0 ? "خبرهای تازه پس از انتشار اینجا نمایش داده می‌شوند." : "خبر دیگری منتشر نشده است.")</p>
+        }
+    </section>
 </div>

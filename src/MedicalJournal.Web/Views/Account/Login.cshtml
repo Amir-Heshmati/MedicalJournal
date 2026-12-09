@@ -2,7 +2,10 @@
 @{ ViewData["Title"] = "ورود تیم نشریه"; }
 <h1>ورود تیم نشریه</h1>
 <form asp-action="Login" method="post" class="editor-form">
-    <div asp-validation-summary="All"></div>
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div asp-validation-summary="All"></div>
+    }
     <input asp-for="ReturnUrl" type="hidden">
     <label asp-for="UserName">نام کاربری</label><input asp-for="UserName" class="form-control" autocomplete="username">
     <label asp-for="Password">رمز عبور</label><input asp-for="Password" class="form-control" autocomplete="current-password">

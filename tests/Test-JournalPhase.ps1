@@ -131,6 +131,7 @@ try {
         Check ((Page '/news?q=Health' $anonymous).Content -match 'Health news smoke') 'published news searchable'
         $publishedPhoto=Page '/read/1/photo' $anonymous
         Check ($publishedPhoto.StatusCode -eq 200 -and $publishedPhoto.Headers['Content-Type'] -match 'image/jpeg') 'published photo available locally'
+        Check ((Page '/news' $anonymous).Content -match 'class="archive-photo" src="/read/1/photo"') 'news archive renders local photo'
         Check ((Page '/read/1' $anonymous).Content -match 'Researchers review a chart') 'photo alt appears on news page'
         Check ((Page '/' $anonymous).Content -match '/read/1/photo') 'published lead uses uploaded photo'
         Check ((Page '/read/2' $anonymous).StatusCode -eq 404) 'approved issue article hidden'
@@ -187,14 +188,14 @@ try {
             $null=Form "/Editorial/Desk/Change/$id" $editor (Page '/Editorial' $editor) @{transition='Publish'}
         }
         $firstPage=Page '/news?q=Archive&category=Research' $anonymous
-        Check (([regex]::Matches($firstPage.Content,'<article class="listed archive-story">')).Count -eq 6) 'filtered archive shows six results on first page'
+        Check (([regex]::Matches($firstPage.Content,'<article class="archive-story">')).Count -eq 6) 'filtered archive shows six results on first page'
         Check ($firstPage.Content -notmatch 'Archive lab 12|Archive lab 5<' -and $firstPage.Content -match 'Archive lab 11') 'category filter and stable descending order'
         $next=[regex]::Match($firstPage.Content,'href="([^"]+)" rel="next"|rel="next"[^>]*href="([^"]+)"')
         Check $next.Success 'next page link rendered'
         $nextUrl=[Net.WebUtility]::HtmlDecode($next.Groups[1].Value+$next.Groups[2].Value)
         Check ($nextUrl -match 'q=Archive' -and $nextUrl -match 'category=Research' -and $nextUrl -match 'p=2') 'next page preserves filters'
         $secondPage=Page $nextUrl $anonymous
-        Check (([regex]::Matches($secondPage.Content,'<article class="listed archive-story">')).Count -eq 1 -and $secondPage.Content -match 'Archive lab 5') 'second page has the final result'
+        Check (([regex]::Matches($secondPage.Content,'<article class="archive-story">')).Count -eq 1 -and $secondPage.Content -match 'Archive lab 5') 'second page has the final result'
         Check ((Page '/news?category=PublicHealth' $anonymous).Content -notmatch 'Draft only') 'unpublished category stays hidden'
         Check ((Page '/news?category=999' $anonymous).StatusCode -eq 400) 'invalid category is rejected'
         Check ((Page '/news?q=Archive&category=Research&p=2147483647' $anonymous).Content -match 'Archive lab 5') 'out-of-range page resolves to last page'
@@ -276,6 +277,9 @@ try {
         Check ((Page '/read/14' $anonymous).Content -match 'href="/issues/2"') 'article links back to its issue'
         Check ((Page '/issues' $anonymous).Content -match '<time datetime=') 'issue archive shows release dates'
         $contact = Page '/contact' $anonymous
+        Check ($contact.Content -notmatch 'style="display:none"') 'valid public form avoids inline validation styles'
+        $invalidContact = Form '/contact' $anonymous $contact @{Name='';Email='';Subject='';Body=''}
+        Check ($invalidContact.Content -match 'validation-summary-errors') 'invalid contact keeps visible validation errors'
         $contactReceipt = Form '/contact' $anonymous $contact @{Name='Test reader';Email='reader@example.test';Subject='Local contact check';Body='A private message'}
         $contactTrack = $contactReceipt.BaseResponse.RequestMessage.RequestUri.AbsolutePath
         Check ($contactTrack -match '^/contact/track/[0-9a-f-]{36}$') 'contact gives private tracking URL'
