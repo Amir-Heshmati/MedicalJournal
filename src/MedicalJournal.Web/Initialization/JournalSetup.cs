@@ -2,7 +2,7 @@ using MedicalJournal.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
-namespace MedicalJournal.Web.Startup;
+namespace MedicalJournal.Web.Initialization;
 
 public static class JournalSetup
 {

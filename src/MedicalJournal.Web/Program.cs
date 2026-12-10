@@ -12,7 +12,7 @@ using MedicalJournal.Infrastructure.Persistence.Manuscripts;
 using MedicalJournal.Infrastructure.Persistence.Publishing;
 using MedicalJournal.Infrastructure.Persistence.Reporting;
 using MedicalJournal.Web.BackgroundServices;
-using MedicalJournal.Web.Startup;
+using MedicalJournal.Web.Initialization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;

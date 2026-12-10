@@ -4,7 +4,7 @@ using MedicalJournal.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
-namespace MedicalJournal.Web.Startup;
+namespace MedicalJournal.Web.Initialization;
 
 internal static class PresentationSetup
 {
