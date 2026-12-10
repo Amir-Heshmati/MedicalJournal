@@ -1,5 +1,7 @@
 # نشریه پزشکی
 
+[![وضعیت بیلد و تست](https://github.com/Amir-Heshmati/MedicalJournal/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Amir-Heshmati/MedicalJournal/actions/workflows/ci.yml?query=branch%3Amain)
+
 پروژه دانشگاهی امیر هشمتی برای مدیریت خبر و شماره‌های یک نشریه پزشکی. نویسنده محتوا را آماده می‌کند، سردبیر آن را بازبینی می‌کند و خواننده فقط نسخه منتشرشده را می‌بیند. پروژه با ASP.NET Core MVC روی .NET 10 LTS، Razor Views، Bootstrap RTL و SQL Server ساخته شده است.
 
 [ویدیوی ۹۰ثانیه‌ای گردش خبر](docs/media/editorial-workflow.mp4) · [تصویر پنل سردبیر](docs/media/editorial.png)
