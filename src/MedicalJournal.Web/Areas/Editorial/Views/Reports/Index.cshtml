@@ -1,3 +1,4 @@
+@using MedicalJournal.Application.Reporting
 @model EditorialReport
 @{
     ViewData["Title"] = "گزارش وضعیت نشریه";
@@ -35,7 +36,7 @@
                 <dd>@Model.SubmissionTotal(SubmissionStatus.Reviewed)</dd>
             </div>
             <div>
-                <dt><a asp-controller="Intake" asp-action="Messages">پیام خوانده‌نشده</a></dt>
+                <dt><a asp-controller="ContactInbox" asp-action="Messages">پیام خوانده‌نشده</a></dt>
                 <dd id="report-unread">@Model.Contacts.Unread</dd>
             </div>
         </dl>
@@ -105,7 +106,7 @@
                 <div><dt>در انتظار پاسخ</dt><dd id="report-awaiting-reply">@Model.Contacts.AwaitingReply</dd></div>
                 <div><dt>پاسخ داده‌شده</dt><dd id="report-replied">@Model.Contacts.Replied</dd></div>
             </dl>
-            <a class="report-inbox" asp-controller="Intake" asp-action="Messages">مشاهده صندوق پیام‌ها</a>
+            <a class="report-inbox" asp-controller="ContactInbox" asp-action="Messages">مشاهده صندوق پیام‌ها</a>
         </section>
     </div>
 </div>

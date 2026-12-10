@@ -1,5 +1,6 @@
+@using MedicalJournal.Web.Areas.Editorial.ViewModels.Desk
+@using MedicalJournal.Web.ViewModels.Publishing
 @model DeskPage
-@using MedicalJournal.Web.ViewModels
 @functions {
     private static string StatusLabel(PublicationStatus status) => status switch
     {
@@ -20,7 +21,7 @@
     @if (Model.IsEditor)
     {
         <a class="btn btn-outline-secondary" asp-controller="Issues" asp-action="CreateIssue">شماره جدید</a>
-        <a class="btn btn-outline-secondary" asp-controller="Intake" asp-action="Messages">
+        <a class="btn btn-outline-secondary" asp-controller="ContactInbox" asp-action="Messages">
             پیام‌های تماس
             @if (ViewData["UnreadContacts"] is int unread && unread > 0)
             {

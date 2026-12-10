@@ -276,6 +276,9 @@ try {
         Check ($namedIssue.Content -match 'Named issue article' -and $namedIssue.Content -match 'Renamed Test Writer' -and $namedIssue.Content -match '<time datetime=') 'issue lists authors and publication date'
         Check ((Page '/read/14' $anonymous).Content -match 'href="/issues/2"') 'article links back to its issue'
         Check ((Page '/issues' $anonymous).Content -match '<time datetime=') 'issue archive shows release dates'
+        Check ((Page '/' $anonymous).Content -match 'href="/contact"') 'public footer points to the contact form'
+        Check ((Page '/contribute' $anonymous).Content -match 'href="/submit"') 'contribution page points to manuscript submission'
+        Check ((Page '/Editorial' $editor).Content -match 'href="/Editorial/Intake/Messages"') 'editorial desk preserves the contact inbox URL'
         $contact = Page '/contact' $anonymous
         Check ($contact.Content -notmatch 'style="display:none"') 'valid public form avoids inline validation styles'
         $invalidContact = Form '/contact' $anonymous $contact @{Name='';Email='';Subject='';Body=''}

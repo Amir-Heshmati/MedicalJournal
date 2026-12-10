@@ -1,4 +1,4 @@
-using MedicalJournal.Web.ViewModels;
+using MedicalJournal.Web.ViewModels.Account;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 

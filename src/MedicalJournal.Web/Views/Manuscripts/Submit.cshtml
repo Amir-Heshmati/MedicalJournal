@@ -1,0 +1,16 @@
+@model MedicalJournal.Web.ViewModels.Manuscripts.SubmissionForm
+@{ ViewData["Title"] = "ارسال مقاله"; }
+<h1>ارسال مقاله برای داوری</h1>
+<form asp-action="Submit" method="post" class="editor-form">
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div asp-validation-summary="All"></div>
+    }
+    <label asp-for="Name">نام نویسنده</label><input asp-for="Name" class="form-control" maxlength="120" required>
+    <label asp-for="Email">ایمیل نویسنده</label><input asp-for="Email" type="email" class="form-control" maxlength="254" required>
+    <label asp-for="Title">عنوان مقاله</label><input asp-for="Title" class="form-control" maxlength="180" required>
+    <label asp-for="Summary">چکیده</label><textarea asp-for="Summary" class="form-control" rows="3" maxlength="400" required></textarea>
+    <label asp-for="Body">متن مقاله</label><textarea asp-for="Body" class="form-control" rows="12" maxlength="40000" required></textarea>
+    <label asp-for="References">منابع، هر منبع در یک سطر</label><textarea asp-for="References" class="form-control" rows="4" maxlength="6000"></textarea>
+    <button class="btn btn-primary" type="submit">ارسال برای داوری</button>
+</form>

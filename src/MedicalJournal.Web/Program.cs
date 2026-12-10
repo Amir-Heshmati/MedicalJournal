@@ -1,10 +1,21 @@
-using MedicalJournal.Application.Publishing;
+using MedicalJournal.Application.Accounts;
+using MedicalJournal.Application.Contacts;
+using MedicalJournal.Application.Manuscripts;
+using MedicalJournal.Application.Publishing.Editorial;
+using MedicalJournal.Application.Publishing.Issues;
+using MedicalJournal.Application.Publishing.Reading;
+using MedicalJournal.Application.Reporting;
 using MedicalJournal.Infrastructure.Persistence;
-using MedicalJournal.Web;
-using MedicalJournal.Web.Identity;
+using MedicalJournal.Infrastructure.Persistence.Accounts;
+using MedicalJournal.Infrastructure.Persistence.Contacts;
+using MedicalJournal.Infrastructure.Persistence.Manuscripts;
+using MedicalJournal.Infrastructure.Persistence.Publishing;
+using MedicalJournal.Infrastructure.Persistence.Reporting;
+using MedicalJournal.Web.BackgroundServices;
+using MedicalJournal.Web.Startup;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Data.SqlClient;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -26,7 +37,8 @@ builder.Services.ConfigureApplicationCookie(options =>
 });
 builder.Services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.Zero);
 builder.Services.AddScoped<IAuthorAccounts, AuthorAccounts>();
-builder.Services.AddScoped<IJournalIntake, JournalIntake>();
+builder.Services.AddScoped<IManuscriptIntake, ManuscriptIntake>();
+builder.Services.AddScoped<IContactInbox, ContactInbox>();
 builder.Services.AddScoped<IEditorialStore, EditorialStore>();
 builder.Services.AddScoped<IEditorialWorkflow, EditorialWorkflow>();
 builder.Services.AddScoped<IEditorialReports, EditorialReports>();

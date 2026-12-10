@@ -17,10 +17,9 @@
         var action = ViewContext.RouteData.Values["action"]?.ToString();
         var area = ViewContext.RouteData.Values["area"]?.ToString();
         var isHome = controller == "Home";
-        var isArticleSearch = controller == "Journal" && action == "ArticleSearch";
-        var isJournal = controller == "Journal" && !isArticleSearch;
+        var isJournal = controller is "Journal" or "Contact" or "Manuscripts";
         var isNews = controller == "Publication" && action == "News";
-        var isArchive = isArticleSearch || (controller == "Publication" && action is "Issue" or "Issues");
+        var isArchive = controller == "Publication" && action is "Issue" or "Issues" or "ArticleSearch";
     }
     <a class="visually-hidden-focusable skip-link" href="#main">رفتن به محتوا</a>
     <header class="site-header">
@@ -81,7 +80,7 @@
                     <strong>تیم نشریه</strong>
                     <a asp-area="" asp-controller="Journal" asp-action="About">درباره نشریه</a>
                     <a asp-area="" asp-controller="Journal" asp-action="Contribute">راهنمای همکاری</a>
-                    <a asp-area="" asp-controller="Journal" asp-action="Contact">تماس با نشریه</a>
+                    <a asp-area="" asp-controller="Contact" asp-action="Contact">تماس با نشریه</a>
                     @if (User.Identity?.IsAuthenticated == true)
                     {
                         <a asp-area="Editorial" asp-controller="@deskController" asp-action="Index">ورود به پنل</a>

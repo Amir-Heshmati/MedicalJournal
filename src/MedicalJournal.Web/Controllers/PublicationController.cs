@@ -1,6 +1,7 @@
-using MedicalJournal.Application.Publishing;
+using MedicalJournal.Application.Publishing.Issues;
+using MedicalJournal.Application.Publishing.Reading;
 using MedicalJournal.Domain.Content;
-using MedicalJournal.Web.ViewModels;
+using MedicalJournal.Web.ViewModels.Publishing;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MedicalJournal.Web.Controllers;
@@ -44,4 +45,15 @@ public sealed class PublicationController(IPublicationQueries queries, IIssueFil
     [HttpGet("/issues/{id:int}")]
     public async Task<IActionResult> Issue(int id, CancellationToken ct)
         => await queries.IssueAsync(id, ct) is { } issue ? View(issue) : NotFound();
+
+    [HttpGet("/article-search")]
+    public async Task<IActionResult> ArticleSearch(string? q, CancellationToken ct)
+    {
+        var query = q?.Trim();
+        if (query?.Length > 160)
+            return BadRequest();
+
+        var results = string.IsNullOrEmpty(query) ? [] : await queries.SearchIssueArticlesAsync(query, ct);
+        return View(new IssueArticleSearchPage(query, results));
+    }
 }

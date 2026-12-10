@@ -1,5 +1,5 @@
-using MedicalJournal.Application.Publishing;
-using MedicalJournal.Web.Models;
+using MedicalJournal.Application.Publishing.Reading;
+using MedicalJournal.Web.ViewModels.Publishing;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MedicalJournal.Web.Controllers;
@@ -12,5 +12,3 @@ public sealed class HomeController(IPublicationQueries queries) : Controller
 
     public IActionResult Error() => Problem("خطایی در نمایش صفحه رخ داد.");
 }
-
-public record FrontPage(IReadOnlyList<PublicationItem> News, IssueItem? LatestIssue);

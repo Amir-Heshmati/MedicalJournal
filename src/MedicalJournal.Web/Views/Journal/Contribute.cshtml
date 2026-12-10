@@ -7,7 +7,7 @@
         <li><strong>آماده‌کردن پیش‌نویس</strong><p>عنوان، خلاصه و متن را وارد کنید. برای خبر می‌توانید دسته و عکس با توضیح جایگزین انتخاب کنید. اگر مطلب برای یک شماره است، شماره باز را انتخاب کنید.</p></li>
         <li><strong>ارسال برای بازبینی</strong><p>پیش‌نویس را برای سردبیر بفرستید. اگر مطلب برای اصلاح برگشت، توضیح سردبیر را در پنل ببینید و نسخه اصلاح‌شده را دوباره بفرستید.</p></li>
     </ol>
-    <p><a class="text-link" asp-action="Submit">ارسال مقاله برای داوری بدون حساب نویسنده</a></p>
+    <p><a class="text-link" asp-controller="Manuscripts" asp-action="Submit">ارسال مقاله برای داوری بدون حساب نویسنده</a></p>
     @if (User.Identity?.IsAuthenticated == true)
     {
         <a class="btn btn-primary" asp-area="Editorial" asp-controller="@(User.IsInRole("Reviewer") && !User.IsInRole("Author") && !User.IsInRole("Editor") ? "Intake" : "Desk")" asp-action="Index">رفتن به پنل نشریه</a>
