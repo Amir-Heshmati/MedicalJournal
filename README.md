@@ -1,13 +1,37 @@
 # نشریه پزشکی
 
-وب‌سایت فارسی خبرگزاری پزشکی و نشریه با ASP.NET Core MVC روی .NET 10، Razor Views، Bootstrap RTL و SQL Server.
+پروژه دانشگاهی امیر هشمتی برای مدیریت خبر و شماره‌های یک نشریه پزشکی. نویسنده محتوا را آماده می‌کند، سردبیر آن را بازبینی می‌کند و خواننده فقط نسخه منتشرشده را می‌بیند. پروژه با ASP.NET Core MVC روی .NET 10 LTS، Razor Views، Bootstrap RTL و SQL Server ساخته شده است.
+
+[ویدیوی ۹۰ثانیه‌ای گردش خبر](docs/media/editorial-workflow.mp4) · [تصویر پنل سردبیر](docs/media/editorial.png)
+
+![صفحه اول نشریه با داده نمونه](docs/media/home.png)
+
+## اجرای سریع با داده نمونه
+
+روی ویندوز، .NET 10 SDK با آخرین وصله و PowerShell 7 را نصب کنید. با SQL Server Express LocalDB، از ریشه مخزن این دستورها را اجرا کنید:
+
+```powershell
+sqllocaldb start MSSQLLocalDB
+./Start-Presentation.ps1 -SqlServer '(localdb)\MSSQLLocalDB'
+```
+
+[صفحه اول](http://localhost:5047/) و [ورود به پنل](http://localhost:5047/account/login) پس از ساخت پایگاه نمونه آماده‌اند. نام کاربری `presentation-author` یا `presentation-editor` و رمزی را که هنگام اجرا وارد کرده‌اید استفاده کنید. برای SQL Server پیش‌فرض محلی، دستور `./Start-Presentation.ps1` کافی است.
+
+[گردش کار آزمون خودکار](.github/workflows/ci.yml) شامل Build در حالت Release، تست واحد و تست یکپارچه با SQL Server LocalDB است.
 
 ## ساختار
 
-- `Web` کنترلرهای عمومی، صفحات Razor و پنل `Areas/Editorial` را دارد. پوشه‌های `Views` با نام کنترلرها چیده شده‌اند. فرم‌ها و مدل‌های نمایش بر اساس کاربردشان در `ViewModels` قرار دارند. راه‌اندازی و کار زمان‌بندی‌شده در `Startup` و `BackgroundServices` هستند.
+- `Web` کنترلرهای عمومی، صفحات Razor و پنل `Areas/Editorial` را دارد. پوشه‌های `Views` با نام کنترلرها چیده شده‌اند. فرم‌ها و مدل‌های نمایش بر اساس کاربردشان در `ViewModels` قرار دارند. راه‌اندازی و کار زمان‌بندی‌شده در `Initialization` و `BackgroundServices` هستند.
 - `Application` قراردادهای تماس، داوری، حساب‌ها، گزارش و صفحه‌بندی را در پوشه‌های جدا دارد. داخل `Publishing` خواندن عمومی، پیش‌نویس، خبر منتشرشده، شماره، زمان‌بندی و گردش سردبیر جدا شده‌اند.
 - `Domain/Content` قواعد و مدل‌ها را در گروه‌های انتشار، شماره، پذیرش و داوری مقاله، تماس و حساب‌ها نگه می‌دارد. نام فضای مدل‌های ثبت‌شده در EF Core برای سازگاری Migrationهای موجود حفظ شده است.
 - `Infrastructure/Persistence` پیاده‌سازی قراردادها را بر اساس کاربرد گروه‌بندی می‌کند. `JournalDbContext` و Migrationها در همین بخش مشترک‌اند.
+
+## تصمیم‌های معماری
+
+- **قواعد انتشار در مدل دامنه.** خبر ابتدا بازبینی و تأیید می‌شود و شماره فقط با مطالب تأییدشده منتشر می‌شود. کنترلر این قواعد را دوباره تعریف نمی‌کند. [مدل خبر و مطلب](src/MedicalJournal.Domain/Content/Publishing/Publication.cs) · [مدل شماره](src/MedicalJournal.Domain/Content/Issues/Issue.cs) · [تست واحد](tests/MedicalJournal.Domain.Tests/PublishingRulesTests.cs)
+- **جلوگیری از بازنویسی تغییر هم‌زمان.** SQL Server برای رکوردهای قابل ویرایش `rowversion` نگه می‌دارد. پنل برای اصلاح خبر نسخه مشاهده‌شده را می‌فرستد و تغییر از یک صفحه قدیمی رد می‌شود. [تنظیم EF Core](src/MedicalJournal.Infrastructure/Persistence/JournalDbContext.cs) · [گردش اصلاح خبر](src/MedicalJournal.Application/Publishing/Editorial/EditorialWorkflow.cs) · [تست یکپارچه](tests/Test-JournalPhase.ps1)
+- **انتشار زمان‌بندی‌شده بعد از خاموشی.** زمان انتشار در پایگاه ذخیره می‌شود. سرویس هنگام راه‌اندازی موارد موعدرسیده را دوباره می‌خواند و شرط انتشار را پیش از ثبت کنترل می‌کند. تست یکپارچه برنامه را متوقف و دوباره راه‌اندازی می‌کند. [سرویس پس‌زمینه](src/MedicalJournal.Web/BackgroundServices/ScheduledPublicationWorker.cs) · [تست یکپارچه](tests/Test-JournalPhase.ps1)
+- **راه‌اندازی با `WebApplication`.** میزبان، مسیرهای MVC و تزریق وابستگی در [Program.cs](src/MedicalJournal.Web/Program.cs) تنظیم می‌شوند. [Initialization](src/MedicalJournal.Web/Initialization) برای Migration، حساب‌های اولیه و داده نمونه است و فقط با فرمان صریح آماده‌سازی اجرا می‌شود.
 
 ## اجرای محلی
 
@@ -31,9 +55,9 @@ try {
 dotnet run --project src/MedicalJournal.Web
 ```
 
-مرورگر را روی `http://localhost:5045` باز کنید و به «ورود تیم نشریه» بروید. سردبیر شماره را باز می‌کند. نویسنده خبر یا مطلب شماره را ثبت و برای بازبینی ارسال می‌کند. سردبیر آن را تایید می‌کند. خبر مستقل منتشر می‌شود و مطالب تاییدشده با انتشار شماره در آرشیو عمومی ظاهر می‌شوند.
+مرورگر را روی `http://localhost:5045` باز کنید و به «ورود» بروید. سردبیر شماره را باز می‌کند. نویسنده خبر یا مطلب شماره را ثبت و برای بازبینی ارسال می‌کند. سردبیر آن را تایید می‌کند. خبر مستقل منتشر می‌شود و مطالب تاییدشده با انتشار شماره در آرشیو عمومی ظاهر می‌شوند.
 
-## اجرای محلی
+### شبکه و فایل‌های محلی
 
 وب‌سرور فقط روی loopback گوش می‌دهد. برای تغییر پورت، متغیر `LocalPort` را تنظیم کنید. همه استایل‌ها و اسکریپت‌های مصرفی از فایل‌های همین پروژه بارگذاری می‌شوند. در زمان اجرا به سرویس اینترنتی نیازی نیست. اولین بازیابی بسته‌های NuGet در صورت خالی بودن کش به دسترسی به منبع بسته‌ها نیاز دارد.
 
@@ -60,15 +84,16 @@ dotnet run --project src/MedicalJournal.Web
 
 برای تکرار سناریو پس از انتشار، یک پیش‌نویس و شماره جدید در پنل بسازید. اجرای مجدد اسکریپت داده‌های نمونه را دوباره ایجاد نمی‌کند و وضعیت کار را حفظ می‌کند.
 
-## آزمون پایان فاز
+## آزمون‌ها
 
 در PowerShell 7، از ریشه مخزن اجرا کنید:
 
 ```powershell
-pwsh -NoProfile -File ./tests/Test-JournalPhase.ps1
+dotnet test tests/MedicalJournal.Domain.Tests -c Release
+pwsh -NoProfile -File ./tests/Test-JournalPhase.ps1 -Configuration Release
 ```
 
-این آزمون با SQL Server محلی و `sqlcmd` اجرا می‌شود. از یک دیتابیس موقت اختصاصی و پورت 5189 استفاده می‌کند و پس از پایان، دیتابیس همان اجرا را پاک می‌کند. مسیرهای ورود و نقش‌ها، عکس خبر، اصلاح، فیلتر و صفحه‌بندی، پیش‌نمایش، ترتیب مطالب و انتشار شماره بررسی می‌شوند. اگر پورت در استفاده است، با `-Port` پورت آزاد بدهید.
+آزمون یکپارچه روی ویندوز با SQL Server محلی و Microsoft ODBC Driver 17 یا 18 اجرا می‌شود. برای اجرای آن روی LocalDB، گزینه `-SqlServer '(localdb)\MSSQLLocalDB'` را اضافه کنید. گزینه `-VerifyRecovery` برای نمونه پیش‌فرض SQL Server محلی به `sqlcmd` هم نیاز دارد. از یک دیتابیس موقت اختصاصی و پورت 5189 استفاده می‌کند و پس از پایان، دیتابیس همان اجرا را پاک می‌کند. مسیرهای ورود و نقش‌ها، عکس خبر، اصلاح، فیلتر و صفحه‌بندی، پیش‌نمایش، ترتیب مطالب و انتشار شماره بررسی می‌شوند. اگر پورت در استفاده است، با `-Port` پورت آزاد بدهید.
 
 ## مدیریت خبر پس از انتشار
 
@@ -103,6 +128,8 @@ pwsh -NoProfile -File ./tests/Test-JournalPhase.ps1
 
 ## پشتیبان‌گیری و بازیابی محلی
 
+آزمون بازیابی با داده ساختگی اجرا می‌شود. پس از ساخت پایگاه تازه از فایل پشتیبان، ورود سردبیر، تاریخچه داوری، پاسخ پیام تماس و برابری بایت‌های عکس و PDF با نسخه پیش از بازیابی بررسی می‌شوند.
+
 از ریشه پروژه در PowerShell 7، با حساب ویندوزی که مجوز Backup و Restore در SQL Server محلی دارد، اجرا کنید. فایل کامل شامل داده‌های نشریه، حساب‌ها، عکس‌ها و PDFهاست. فایل را در محل خصوصی نگه دارید.
 
 ```powershell
@@ -127,7 +154,8 @@ dotnet run --project src/MedicalJournal.Web --no-launch-profile
 آزمون بازیابی با داده موقت، ورود سردبیر، سابقه داوری، پاسخ تماس و برابری بایت‌های عکس و PDF را پس از بازگردانی بررسی می‌کند.
 
 ```powershell
-pwsh -NoProfile -File ./tests/Test-JournalPhase.ps1 -VerifyRecovery
+dotnet test tests/MedicalJournal.Domain.Tests -c Release
+pwsh -NoProfile -File ./tests/Test-JournalPhase.ps1 -Configuration Release -VerifyRecovery
 ```
 
 ## ایده ارتقای آینده
