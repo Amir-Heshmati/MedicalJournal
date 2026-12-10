@@ -160,10 +160,8 @@ button, .btn, .form-control, .form-select { min-height: 44px; }
 }
 .header-account { grid-column: 3; grid-row: 1; }
 .newsroom {
-    --lead-ink: #173c36;
-    --lead-paper: #f5f8ee;
-    --lead-meta: #d3e6d8;
-    --editorial-mark: #d8b274;
+    --lead-surface: #e8f1e7;
+    --editorial-mark: #c9a76e;
     display: grid;
     grid-template-columns: minmax(0, 2.45fr) minmax(0, 1fr);
     gap: clamp(1.25rem, 3vw, 2.5rem);
@@ -187,21 +185,21 @@ button, .btn, .form-control, .form-select { min-height: 44px; }
 .top-story {
     border-block-start: .25rem solid var(--editorial-mark);
     border-radius: var(--curve);
-    background: var(--lead-ink);
-    color: var(--lead-paper);
+    background: var(--lead-surface);
+    color: var(--ink);
 }
 .top-story-image { margin: 0; overflow: hidden; }
 .top-story-image img { display: block; width: 100%; aspect-ratio: 2.2 / 1; object-fit: cover; }
 .top-story-copy { padding: clamp(1rem, 3vw, 2rem); }
 .lead-label { display: flex; align-items: baseline; flex-wrap: wrap; gap: .35rem .85rem; }
-.lead-label h2, .top-story-copy > h2 { margin: 0; color: var(--editorial-mark); font-size: .9rem; font-weight: 750; }
-.lead-label time { color: var(--lead-meta); font-size: .8rem; }
+.lead-label h2, .top-story-copy > h2 { margin: 0; color: var(--accent-hover); font-size: .9rem; font-weight: 750; }
+.lead-label time { color: var(--muted); font-size: .8rem; }
 .top-story h3 { margin: .55rem 0 .45rem; font-size: clamp(1.45rem, 3vw, 2.4rem); font-weight: 780; line-height: 1.45; }
-.top-story a { color: var(--lead-paper); }
-.top-story a:focus-visible { outline-color: var(--editorial-mark); }
+.top-story a { color: var(--ink); }
+.top-story a:focus-visible { outline-color: var(--accent); }
 .top-story h3 a, .headline-feed h3 a, .headline-list a, .archive-story h2 a { text-decoration: none; }
 .top-story h3 a:hover, .headline-feed h3 a:hover, .headline-list a:hover, .archive-story h2 a:hover { text-decoration: underline; }
-.top-story p { margin: .35rem 0 0; color: var(--lead-meta); max-width: 52ch; }
+.top-story p { margin: .35rem 0 0; color: var(--muted); max-width: 52ch; }
 .lead-category {
     display: inline-flex;
     align-items: center;
