@@ -4,9 +4,9 @@ namespace MedicalJournal.Web.ViewModels.Shared;
 
 public abstract class VisitorForm
 {
-    [Required, StringLength(120)]
+    [Required(ErrorMessage = "نام را وارد کنید."), StringLength(120, ErrorMessage = "نام می‌تواند حداکثر {1} نویسه داشته باشد.")]
     public string Name { get; set; } = "";
 
-    [Required, EmailAddress, StringLength(254)]
+    [Required(ErrorMessage = "ایمیل را وارد کنید."), EmailAddress(ErrorMessage = "یک نشانی ایمیل معتبر وارد کنید."), StringLength(254, ErrorMessage = "ایمیل می‌تواند حداکثر {1} نویسه داشته باشد.")]
     public string Email { get; set; } = "";
 }

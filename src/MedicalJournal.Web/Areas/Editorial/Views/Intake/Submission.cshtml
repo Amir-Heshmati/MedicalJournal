@@ -59,7 +59,7 @@
 @if (Model.IsEditor && item.Status == SubmissionStatus.Reviewed)
 {
     <form class="editor-form" asp-action="Decide" asp-route-id="@item.Id" method="post">
-        <label for="target-issue">شماره باز برای مقاله پذیرفته‌شده</label>
+        <label for="target-issue">شماره نشریه برای چاپ مقاله</label>
         <select id="target-issue" name="IssueId" class="form-select">
             <option value="">انتخاب شماره</option>
             @foreach (var issue in Model.Issues) { <option value="@issue.Id">@issue.Number · @issue.Title</option> }
@@ -67,7 +67,7 @@
         <label for="decision-note">دلیل تصمیم برای نویسنده</label>
         <textarea id="decision-note" name="Note" class="form-control" maxlength="3000" rows="3" required></textarea>
         <div class="actions">
-            <button class="btn btn-primary" name="Accept" value="true">پذیرش و ایجاد پیش‌نویس</button>
+            <button class="btn btn-primary" name="Accept" value="true">پذیرش و ساخت پیش‌نویس</button>
             <button class="btn btn-outline-secondary" name="Accept" value="false">رد مقاله</button>
             <button class="btn btn-outline-secondary" asp-action="RequestRevision" asp-route-id="@item.Id">درخواست اصلاح</button>
         </div>

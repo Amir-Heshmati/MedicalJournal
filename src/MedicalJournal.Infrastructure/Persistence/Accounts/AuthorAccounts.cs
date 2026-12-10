@@ -72,6 +72,18 @@ public sealed class AuthorAccounts(JournalDbContext db, UserManager<IdentityUser
     private static void Require(IdentityResult result)
     {
         if (!result.Succeeded)
-            throw new InvalidOperationException(string.Join(" ", result.Errors.Select(error => error.Description)));
+            throw new InvalidOperationException(string.Join(" ", result.Errors.Select(error => error.Code switch
+            {
+                "DuplicateUserName" => "این نام کاربری قبلا ثبت شده است.",
+                "InvalidUserName" => "نام کاربری معتبر نیست.",
+                "PasswordTooShort" => "رمز عبور کوتاه است.",
+                "PasswordRequiresDigit" => "رمز عبور باید دست‌کم یک رقم داشته باشد.",
+                "PasswordRequiresLower" => "رمز عبور باید دست‌کم یک حرف کوچک لاتین داشته باشد.",
+                "PasswordRequiresUpper" => "رمز عبور باید دست‌کم یک حرف بزرگ لاتین داشته باشد.",
+                "PasswordRequiresNonAlphanumeric" => "رمز عبور باید دست‌کم یک نشانه مانند ! داشته باشد.",
+                "PasswordRequiresUniqueChars" => "از نویسه‌های متفاوت بیشتری در رمز عبور استفاده کنید.",
+                "ConcurrencyFailure" => "حساب تغییر کرده است. صفحه را دوباره باز کنید.",
+                _ => "تغییر حساب انجام نشد."
+            })));
     }
 }

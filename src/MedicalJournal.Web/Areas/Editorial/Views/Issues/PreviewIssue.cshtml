@@ -15,7 +15,7 @@
             <h3 class="h5">@(index + 1). @item.Title</h3>
             <p>@item.Summary</p>
             <small>@(item.Status switch {
-                PublicationStatus.Approved => "تاییدشده",
+                PublicationStatus.Approved => "تأییدشده",
                 PublicationStatus.InReview => "در حال بازبینی",
                 _ => "پیش‌نویس"
             })</small>
@@ -42,5 +42,5 @@
 }
 else
 {
-    <p class="mt-3">برای انتشار، شماره باید دست‌کم یک مطلب داشته باشد و همه مطالب تایید شده باشند.</p>
+    <p class="mt-3">برای انتشار، شماره باید دست‌کم یک مطلب داشته باشد و همه مطالب تأیید شده باشند.</p>
 }

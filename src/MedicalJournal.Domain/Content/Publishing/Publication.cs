@@ -159,7 +159,7 @@ public sealed class Publication
     public void SetSchedule(DateTimeOffset? at)
     {
         if (Kind != PublicationKind.News || Status != PublicationStatus.Approved)
-            throw new InvalidOperationException("فقط خبر تاییدشده قابل زمان‌بندی است.");
+            throw new InvalidOperationException("فقط خبر تأییدشده قابل زمان‌بندی است.");
 
         ScheduledAt = at;
     }

@@ -81,6 +81,6 @@ public sealed class Issue
             throw new InvalidOperationException("این شماره قبلا منتشر شده است.");
 
         if (contents.Count == 0 || contents.Any(x => x.IssueId != Id || x.Status != PublicationStatus.Approved))
-            throw new InvalidOperationException("شماره باید دست‌کم یک مطلب داشته باشد و تمام مطالب آن تایید شده باشند.");
+            throw new InvalidOperationException("شماره باید دست‌کم یک مطلب داشته باشد و تمام مطالب آن تأیید شده باشند.");
     }
 }

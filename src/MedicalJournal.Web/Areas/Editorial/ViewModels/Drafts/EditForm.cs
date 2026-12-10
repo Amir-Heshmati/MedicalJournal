@@ -12,12 +12,12 @@ public sealed class EditForm : NewsPhotoForm
 
     [BindNever]
     public string? ExistingPhotoAlt { get; set; }
-    [Required, StringLength(180)]
+    [Required(ErrorMessage = "عنوان را وارد کنید."), StringLength(180, ErrorMessage = "عنوان می‌تواند حداکثر {1} نویسه داشته باشد.")]
     public string Title { get; set; } = "";
 
-    [Required, StringLength(400)]
+    [Required(ErrorMessage = "خلاصه را وارد کنید."), StringLength(400, ErrorMessage = "خلاصه می‌تواند حداکثر {1} نویسه داشته باشد.")]
     public string Summary { get; set; } = "";
 
-    [Required, StringLength(40000)]
+    [Required(ErrorMessage = "متن را وارد کنید."), StringLength(40000, ErrorMessage = "متن می‌تواند حداکثر {1} نویسه داشته باشد.")]
     public string Body { get; set; } = "";
 }

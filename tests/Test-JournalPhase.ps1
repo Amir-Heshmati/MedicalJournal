@@ -54,6 +54,8 @@ try {
         }
         if(!$ready){Get-Content "$scratch/server.out","$scratch/server.err" -Tail 30; try{(Page '/' $anonymous) | Select-Object StatusCode,Content | Format-List}catch{}}
         Check $ready 'public home'
+        $homeText = [Net.WebUtility]::HtmlDecode((Page '/' $anonymous).Content)
+        Check ($homeText -match 'class="account-link"[^>]*>[^\r\n]*>\s*ورود</a>' -and $homeText -notmatch 'ورود تیم نشریه') 'anonymous header uses the short login label'
         Check ((Page '/Editorial/Desk' $anonymous).BaseResponse.RequestMessage.RequestUri.AbsolutePath -eq '/account/login') 'anonymous denied'
         $author=[Microsoft.PowerShell.Commands.WebRequestSession]::new()
         $editor=[Microsoft.PowerShell.Commands.WebRequestSession]::new()
@@ -65,7 +67,7 @@ try {
         $reportPath='/Editorial/Reports'
         $emptyReport=Page $reportPath $editor
         Check ($emptyReport.StatusCode -eq 200 -and $emptyReport.Headers['Cache-Control'] -match 'no-store') 'editor can read private non-cached report'
-        Check ($emptyReport.Content -match 'id="report-overdue">0</dd>' -and $emptyReport.Content -match 'id="report-published-issues">0</dd>' -and $emptyReport.Content -match 'صف انتشار زمان‌بندی‌شده خالی است') 'empty report renders zero metrics'
+        Check ($emptyReport.Content -match 'id="report-overdue">0</dd>' -and $emptyReport.Content -match 'id="report-published-issues">0</dd>' -and $emptyReport.Content -match 'مطلبی برای انتشار زمان‌بندی نشده است') 'empty report renders zero metrics'
         Check ((Page $reportPath $anonymous).BaseResponse.RequestMessage.RequestUri.AbsolutePath -eq '/account/login' -and (Page $reportPath $author).StatusCode -eq 403) 'report is restricted to editors'
         Check ((Page '/Editorial' $editor).Content -match 'href="/Editorial/Reports"' -and (Page '/Editorial' $author).Content -notmatch 'href="/Editorial/Reports"') 'report link is limited to editor desk'
         Check ((Page '/Editorial/Desk/CreateIssue' $author).StatusCode -eq 403) 'author cannot create issue'
@@ -282,7 +284,7 @@ try {
         $contact = Page '/contact' $anonymous
         Check ($contact.Content -notmatch 'style="display:none"') 'valid public form avoids inline validation styles'
         $invalidContact = Form '/contact' $anonymous $contact @{Name='';Email='';Subject='';Body=''}
-        Check ($invalidContact.Content -match 'validation-summary-errors') 'invalid contact keeps visible validation errors'
+        Check ($invalidContact.Content -match 'validation-summary-errors' -and [Net.WebUtility]::HtmlDecode($invalidContact.Content) -match 'موضوع پیام را وارد کنید') 'invalid contact shows clear Persian errors'
         $contactReceipt = Form '/contact' $anonymous $contact @{Name='Test reader';Email='reader@example.test';Subject='Local contact check';Body='A private message'}
         $contactTrack = $contactReceipt.BaseResponse.RequestMessage.RequestUri.AbsolutePath
         Check ($contactTrack -match '^/contact/track/[0-9a-f-]{36}$') 'contact gives private tracking URL'
@@ -371,7 +373,7 @@ try {
         $published=Page '/read/15' $anonymous
         Check ($published.StatusCode -eq 200 -and $published.Content -match 'Independent Researcher' -and $published.Content -match '<li>Citation one</li>' -and $published.Content -match '<li>Citation two</li>') 'publication retains external author and individual references'
         $archive = Page '/issues' $anonymous
-        $articleSearchLink = [regex]::Match($archive.Content, '<a[^>]+href="([^"]+)"[^>]*>جستجو در متن مطالب شماره‌ها').Groups[1].Value
+        $articleSearchLink = [regex]::Match($archive.Content, '<a[^>]+href="([^"]+)"[^>]*>جستجو در مطالب شماره‌ها').Groups[1].Value
         Check ($articleSearchLink -eq '/article-search') 'archive links to article search'
         $articleSearch = Page $articleSearchLink $anonymous
         Check ($articleSearch.BaseResponse.RequestMessage.RequestUri.AbsolutePath -eq '/article-search' -and

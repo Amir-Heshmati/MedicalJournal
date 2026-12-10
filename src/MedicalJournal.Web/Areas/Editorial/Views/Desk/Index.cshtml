@@ -6,14 +6,14 @@
     {
         PublicationStatus.Draft => "پیش‌نویس",
         PublicationStatus.InReview => "در حال بازبینی",
-        PublicationStatus.Approved => "تاییدشده",
+        PublicationStatus.Approved => "تأییدشده",
         PublicationStatus.Published => "منتشرشده",
         PublicationStatus.Withdrawn => "خارج از انتشار",
         _ => "نامشخص"
     };
 }
-@{ ViewData["Title"] = "پنل تیم نشریه"; }
-<h1>پنل تیم نشریه</h1>
+@{ ViewData["Title"] = "پنل نشریه"; }
+<h1>پنل نشریه</h1>
 @if (TempData["Notice"] is string notice) { <p class="alert alert-warning" role="status">@notice</p> }
 <div class="actions mb-4">
     <a class="btn btn-primary" asp-controller="Drafts" asp-action="Create">پیش‌نویس جدید</a>
@@ -88,7 +88,7 @@
         }
         @if (Model.IsEditor && item.Status == PublicationStatus.InReview)
         {
-            <form asp-controller="Drafts" asp-action="Change" asp-route-id="@item.Id" method="post"><button name="transition" value="Approve" class="btn btn-outline-secondary">تایید</button></form>
+            <form asp-controller="Drafts" asp-action="Change" asp-route-id="@item.Id" method="post"><button name="transition" value="Approve" class="btn btn-outline-secondary">تأیید</button></form>
             <form asp-controller="Drafts" asp-action="RequestRevision" asp-route-id="@item.Id" method="post" class="revision-form">
                 <label for="note-@item.Id">دلیل اصلاح</label>
                 <input class="form-control" id="note-@item.Id" name="Note" required maxlength="1000">
@@ -123,7 +123,7 @@
 }
 @if (Model.IsEditor)
 {
-    <h2 class="mt-4">شماره‌های باز</h2>
+    <h2 class="mt-4">شماره‌های منتشرنشده</h2>
     @foreach (var issue in Model.Issues)
     {
         <div class="desk-row"><span>@issue.Number · @issue.Title</span>

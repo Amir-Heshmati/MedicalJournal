@@ -16,7 +16,7 @@
         <div class="article-body mb-2">@item.Body</div>
         @if (item.ReadAt is null)
         {
-            <form asp-action="MarkRead" asp-route-id="@item.Id" asp-route-p="@(Model.Number > 1 ? Model.Number : (int?)null)" method="post"><button class="btn btn-outline-secondary">علامت خوانده‌شده</button></form>
+            <form asp-action="MarkRead" asp-route-id="@item.Id" asp-route-p="@(Model.Number > 1 ? Model.Number : (int?)null)" method="post"><button class="btn btn-outline-secondary">علامت‌زدن به‌عنوان خوانده‌شده</button></form>
         }
         else { <small>خوانده‌شده</small> }
         @if (item.RepliedAt is { } repliedAt)

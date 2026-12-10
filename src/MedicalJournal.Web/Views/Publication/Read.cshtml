@@ -5,7 +5,7 @@
 <article class="reading publication-reading">
     @if (Model.IssueId is { } issueId)
     {
-        <a class="text-link" asp-action="Issue" asp-route-id="@issueId">بازگشت به فهرست شماره</a>
+        <a class="text-link" asp-action="Issue" asp-route-id="@issueId">بازگشت به فهرست مطالب شماره</a>
     }
     <div class="section-title">@(Model.Item.Kind == MedicalJournal.Domain.Content.PublicationKind.News ? "خبر پزشکی" : "مطلب نشریه")</div>
     <h1>@Model.Item.Title</h1>
@@ -28,7 +28,7 @@
     @if (Model.Correction is { } correction)
     {
         <aside class="alert alert-light border mt-3" aria-label="یادداشت اصلاح">
-            <strong>اصلاح شد</strong>
+            <strong>یادداشت اصلاح خبر</strong>
             <time datetime="@correction.At.ToString("O")">@correction.At.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("fa-IR"))</time>
             <p class="mb-0">@correction.Reason</p>
         </aside>

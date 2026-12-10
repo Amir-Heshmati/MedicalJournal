@@ -26,7 +26,7 @@ public sealed class AccountController(SignInManager<IdentityUser> signIn) : Cont
                 return RedirectToAction("Index", controller, new { area = "Editorial" });
             }
 
-            ModelState.AddModelError("", "ورود انجام نشد. مشخصات را بررسی کنید.");
+            ModelState.AddModelError("", "ورود انجام نشد. نام کاربری و رمز عبور را بررسی کنید.");
         }
 
         return View(input);

@@ -4,10 +4,10 @@ namespace MedicalJournal.Web.ViewModels.Account;
 
 public sealed class LoginInput
 {
-    [Required, StringLength(256)]
+    [Required(ErrorMessage = "نام کاربری را وارد کنید."), StringLength(256, ErrorMessage = "نام کاربری می‌تواند حداکثر {1} نویسه داشته باشد.")]
     public string UserName { get; set; } = "";
 
-    [Required, DataType(DataType.Password), StringLength(256)]
+    [Required(ErrorMessage = "رمز عبور را وارد کنید."), DataType(DataType.Password), StringLength(256, ErrorMessage = "رمز عبور می‌تواند حداکثر {1} نویسه داشته باشد.")]
     public string Password { get; set; } = "";
 
     public string? ReturnUrl { get; set; }

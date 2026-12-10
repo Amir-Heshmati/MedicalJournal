@@ -68,7 +68,7 @@ public sealed class EditorialWorkflow(IEditorialStore store, TimeProvider clock)
             {
                 var issue = await store.IssueAsync(issueId, ct);
                 if (issue is null || issue.PublishedAt.HasValue || issue.ScheduledAt.HasValue)
-                    throw new InvalidOperationException("شماره باز را انتخاب کنید.");
+                    throw new InvalidOperationException("یکی از شماره‌های در دست آماده‌سازی را انتخاب کنید.");
             }
 
             var draft = new Publication(input.Title, input.Summary, input.Body, input.Kind, user, input.IssueId);
@@ -180,7 +180,7 @@ public sealed class EditorialWorkflow(IEditorialStore store, TimeProvider clock)
         {
             var issue = await PreviewIssueAsync(target.Id, ct);
             if (!issue.CanPublish)
-                throw new InvalidOperationException("ابتدا همه مطالب شماره را تایید کنید.");
+                throw new InvalidOperationException("ابتدا همه مطالب شماره را تأیید کنید.");
 
             return new PublicationSchedule(target, issue.Title, issue.ScheduledAt);
         }
@@ -241,7 +241,7 @@ public sealed class EditorialWorkflow(IEditorialStore store, TimeProvider clock)
     {
         var item = await store.PublicationAsync(id, ct) ?? throw new KeyNotFoundException();
         if (item.Kind != PublicationKind.News || item.Status != PublicationStatus.Approved)
-            throw new InvalidOperationException("فقط خبر تاییدشده قابل زمان‌بندی است.");
+            throw new InvalidOperationException("فقط خبر تأییدشده قابل زمان‌بندی است.");
 
         return item;
     }

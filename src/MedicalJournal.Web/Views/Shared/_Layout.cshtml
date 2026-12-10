@@ -37,8 +37,8 @@
             <nav class="site-nav" aria-label="منوی اصلی">
                 <a asp-area="" asp-controller="Home" asp-action="Index" aria-current="@(isHome ? "page" : null)">صفحه اول</a>
                 <a asp-area="" asp-controller="Publication" asp-action="News" aria-current="@(isNews ? "page" : null)"><img class="nav-icon" src="~/media/news.png" alt="" width="20" height="20"> اخبار پزشکی</a>
-                <a asp-area="" asp-controller="Publication" asp-action="Issues" aria-current="@(isArchive ? "page" : null)"><img class="nav-icon" src="~/media/archive.png" alt="" width="20" height="20"> آرشیو نشریه</a>
-                <a asp-area="" asp-controller="Journal" asp-action="About" aria-current="@(isJournal ? "page" : null)">درباره و همکاری</a>
+                <a asp-area="" asp-controller="Publication" asp-action="Issues" aria-current="@(isArchive ? "page" : null)"><img class="nav-icon" src="~/media/archive.png" alt="" width="20" height="20"> آرشیو شماره‌ها</a>
+                <a asp-area="" asp-controller="Journal" asp-action="About" aria-current="@(isJournal ? "page" : null)">درباره نشریه</a>
             </nav>
             <form class="masthead-search search-box" asp-area="" asp-controller="Publication" asp-action="News" method="get" role="search">
                 <label class="visually-hidden" for="header-query">جستجو در خبرها</label>
@@ -48,14 +48,14 @@
             <div class="header-account">
                 @if (User.Identity?.IsAuthenticated == true)
                 {
-                    <a class="account-link" asp-area="Editorial" asp-controller="@deskController" asp-action="Index" aria-current="@(area == "Editorial" ? "page" : null)">@((reviewerOnly) ? "صف داوری" : "پنل تیم نشریه")</a>
+                    <a class="account-link" asp-area="Editorial" asp-controller="@deskController" asp-action="Index" aria-current="@(area == "Editorial" ? "page" : null)">@((reviewerOnly) ? "داوری مقاله‌ها" : "پنل نشریه")</a>
                     <form asp-area="" asp-controller="Account" asp-action="Logout" method="post">
                         <button class="nav-button">خروج</button>
                     </form>
                 }
                 else
                 {
-                    <a class="account-link" asp-area="" asp-controller="Account" asp-action="Login"><img class="nav-icon" src="~/media/account.png" alt="" width="20" height="20"> ورود تیم نشریه</a>
+                    <a class="account-link" asp-area="" asp-controller="Account" asp-action="Login"><img class="nav-icon" src="~/media/account.png" alt="" width="20" height="20"> ورود</a>
                 }
             </div>
         </div>
@@ -69,25 +69,25 @@
                         <img class="brand-mark" src="~/brand.png" alt="" width="48" height="48">
                         <strong>نشریه پزشکی</strong>
                     </a>
-                    <p>خبرهای پزشکی، مطالب نشریه و آرشیو شماره‌های منتشرشده.</p>
+                    <p>خبرهای پزشکی و شماره‌های منتشرشده نشریه دانشجویی.</p>
                 </div>
                 <nav aria-label="بخش‌های نشریه">
                     <strong>بخش‌های نشریه</strong>
                     <a asp-area="" asp-controller="Publication" asp-action="News">اخبار پزشکی</a>
                     <a asp-area="" asp-controller="Publication" asp-action="Issues">آرشیو شماره‌ها</a>
                 </nav>
-                <nav aria-label="دسترسی تیم نشریه">
+                <nav aria-label="درباره نشریه و راه‌های ارتباطی">
                     <strong>تیم نشریه</strong>
                     <a asp-area="" asp-controller="Journal" asp-action="About">درباره نشریه</a>
                     <a asp-area="" asp-controller="Journal" asp-action="Contribute">راهنمای همکاری</a>
                     <a asp-area="" asp-controller="Contact" asp-action="Contact">تماس با نشریه</a>
                     @if (User.Identity?.IsAuthenticated == true)
                     {
-                        <a asp-area="Editorial" asp-controller="@deskController" asp-action="Index">ورود به پنل</a>
+                        <a asp-area="Editorial" asp-controller="@deskController" asp-action="Index">پنل نشریه</a>
                     }
                     else
                     {
-                        <a asp-area="" asp-controller="Account" asp-action="Login">ورود اعضا</a>
+                        <a asp-area="" asp-controller="Account" asp-action="Login">ورود</a>
                     }
                 </nav>
             </div>
