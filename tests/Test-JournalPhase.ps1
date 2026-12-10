@@ -2,10 +2,17 @@
 param(
     [ValidateRange(1024, 65535)]
     [int]$Port = 5189,
+    [ValidatePattern('\A(?:localhost(?:\\[A-Za-z][A-Za-z0-9_]{0,15})?|\(localdb\)\\[A-Za-z][A-Za-z0-9_]{0,63})\z')]
+    [string]$SqlServer = 'localhost',
+    [ValidateSet('Debug', 'Release')]
+    [string]$Configuration = 'Debug',
     [switch]$VerifyRecovery
 )
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$true
+if ($VerifyRecovery -and $SqlServer -ne 'localhost') {
+    throw 'The backup and restore checks require the default local SQL Server instance.'
+}
 $env:DOTNET_CLI_TELEMETRY_OPTOUT='1'
 $root = Split-Path -Parent $PSScriptRoot
 $env:DOTNET_CLI_HOME = Join-Path $root '.cli'
@@ -13,7 +20,7 @@ if (!$env:NUGET_PACKAGES) { $env:NUGET_PACKAGES = Join-Path $root '.cli/packages
 $db='MedicalJournal_Check_'+[guid]::NewGuid().ToString('N')
 $restoreTestDatabase = 'MedicalJournal_Restore_Check_' + [guid]::NewGuid().ToString('N')
 $recoveryBackup = $null
-$env:ConnectionStrings__Journal="Server=localhost;Database=$db;Integrated Security=True;TrustServerCertificate=True"
+$env:ConnectionStrings__Journal="Server=$SqlServer;Database=$db;Integrated Security=True;TrustServerCertificate=True"
 $env:Setup__Author__User='check-author'
 $env:Setup__Editor__User='check-editor'
 $pass=[guid]::NewGuid().ToString()+'Aa!9'
@@ -27,12 +34,32 @@ $web = Join-Path $root 'src/MedicalJournal.Web'
 $scratch = Join-Path $root ".cli/phase-tests/$db"
 $artifacts = Join-Path $root '.cli/phase-test-build'
 New-Item -ItemType Directory -Path $scratch -Force | Out-Null
+Add-Type -AssemblyName System.Data.Odbc
+$odbcDriver = Get-OdbcDriver -Name 'ODBC Driver * for SQL Server' -Platform '64-bit' |
+    Sort-Object Name -Descending | Select-Object -First 1
+if (!$odbcDriver) { throw 'Install Microsoft ODBC Driver 17 or 18 for SQL Server.' }
+
+# LocalDB connects through a local named pipe and does not offer ODBC TLS.
+$odbcEncryption = if ($SqlServer.StartsWith('(localdb)', [StringComparison]::OrdinalIgnoreCase)) { 'No' } else { 'Yes' }
+
+function Invoke-TestSql([string]$Database, [string]$Query) {
+    $connection = [Data.Odbc.OdbcConnection]::new(
+        "Driver={$($odbcDriver.Name)};Server=$SqlServer;Database=$Database;Trusted_Connection=Yes;Encrypt=$odbcEncryption;TrustServerCertificate=Yes;")
+    try {
+        $connection.Open()
+        $command = $connection.CreateCommand()
+        try {
+            $command.CommandText = "SET QUOTED_IDENTIFIER ON; $Query"
+            $null = $command.ExecuteNonQuery()
+        } finally { $command.Dispose() }
+    } finally { $connection.Dispose() }
+}
 if (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue) {
     throw "Port $Port is already in use."
 }
 
-dotnet build (Join-Path $web 'MedicalJournal.Web.csproj') --artifacts-path $artifacts
-$dll = Join-Path $artifacts 'bin/MedicalJournal.Web/debug/MedicalJournal.Web.dll'
+dotnet build (Join-Path $web 'MedicalJournal.Web.csproj') --configuration $Configuration --artifacts-path $artifacts
+$dll = Join-Path $artifacts "bin/MedicalJournal.Web/$($Configuration.ToLowerInvariant())/MedicalJournal.Web.dll"
 function Page($path,$session) { Invoke-WebRequest "$base$path" -WebSession $session -SkipHttpErrorCheck }
 function Form($path,$session,$field,$body) {
     $match=[regex]::Match($field.Content,'name="__RequestVerificationToken"[^>]+value="([^"]+)"')
@@ -341,7 +368,7 @@ try {
         $null=Form '/Editorial/Intake/Assign/1' $editor $reviewPage @{Reviewer=$reviewer;DueOn=$due}
         $assigned=Page $review $reviewSession
         Check ($assigned.Content.Contains($due)) 'assigned reviewer sees deadline'
-        sqlcmd -S localhost -E -C -d $db -Q "UPDATE DeskSubmissions SET ReviewDueOn='$past' WHERE Id=1;" -b
+        Invoke-TestSql $db "UPDATE DeskSubmissions SET ReviewDueOn='$past' WHERE Id=1;"
         Check ((Page $reportPath $editor).Content -match 'id="report-overdue">1</dd>' -and (Page $reportPath $reviewSession).StatusCode -eq 403) 'report counts overdue review and excludes reviewer access'
         Check ((Page '/Editorial/Intake' $reviewSession).Content -match 'class="text-danger"') 'overdue assignment is marked in the queue'
         $null=Form '/Editorial/Intake/Assign/1' $editor (Page $review $editor) @{Reviewer=$reviewer;DueOn=$due}
@@ -413,6 +440,12 @@ try {
         Check ($intakeNextUrl -match 'q=Queue' -and $intakeNextUrl -match 'status=Received' -and $intakeNextUrl -match 'reviewer=unassigned' -and $intakeNextUrl -match 'p=2') 'intake pagination preserves all filters'
         Check (([regex]::Matches((Page $intakeNextUrl $editor).Content, '<article class="listed">')).Count -eq 1) 'intake next page has the remaining match'
         Check ((Page '/Editorial/Intake?q=Queue&reviewer=unassigned' $reviewSession).Content -notmatch 'Queue manuscript') 'reviewer cannot enumerate unassigned submissions'
+        $otherDesk = Page '/Editorial' $newSession
+        Check ((Page '/Editorial/Desk/Edit/16' $newSession).StatusCode -eq 403) 'author cannot open another author draft by ID'
+        $foreignEdit = Form '/Editorial/Desk/Edit/16' $newSession $otherDesk @{
+            Title='Unauthorized replacement'; Summary='Changes by another author'; Body='Forbidden changes'
+        }
+        Check ($foreignEdit.StatusCode -eq 403 -and (Page '/Editorial/Desk/Edit/16' $author).Content -match 'Archive queue draft 1') 'author cannot modify another author draft by ID'
         $zoneCulture = [Globalization.CultureInfo]::InvariantCulture
         $tomorrow = (Get-Date).AddDays(1).ToString("yyyy-MM-dd'T'HH:mm", $zoneCulture)
         $later = (Get-Date).AddDays(2).ToString("yyyy-MM-dd'T'HH:mm", $zoneCulture)
@@ -466,7 +499,7 @@ try {
         Check ($scheduledReport.Content -match 'href="/issues"' -and $scheduledReport.Content -match 'status=Assigned') 'report links to real archive and filtered queue'
         Stop-Process -Id $server.Id
         $server.WaitForExit()
-        sqlcmd -S localhost -E -C -b -I -d $db -Q "UPDATE Publications SET ScheduledAt=DATEADD(minute,-1,SYSDATETIMEOFFSET()) WHERE Id=17 AND ScheduledAt IS NOT NULL; UPDATE Issues SET ScheduledAt=DATEADD(minute,-1,SYSDATETIMEOFFSET()) WHERE Id=4 AND ScheduledAt IS NOT NULL;"
+        Invoke-TestSql $db "UPDATE Publications SET ScheduledAt=DATEADD(minute,-1,SYSDATETIMEOFFSET()) WHERE Id=17 AND ScheduledAt IS NOT NULL; UPDATE Issues SET ScheduledAt=DATEADD(minute,-1,SYSDATETIMEOFFSET()) WHERE Id=4 AND ScheduledAt IS NOT NULL;"
         $server=Start-Process dotnet -ArgumentList ('"'+$dll+'"') -PassThru -WindowStyle Hidden -RedirectStandardOutput "$scratch/restart.out" -RedirectStandardError "$scratch/restart.err"
         $released=$false
         for($attempt=0;$attempt -lt 50;$attempt++){
@@ -481,7 +514,7 @@ try {
         Check ($released -and (Page '/read/18' $anonymous).StatusCode -eq 200) 'worker releases overdue news and complete issue after restart'
         Check ((Page '/read/16' $anonymous).StatusCode -eq 404) 'cancelled news remains private after worker restart'
         Check ((Page '/news?q=Archive+queue+draft+2' $anonymous).Content -match 'Archive queue draft 2') 'scheduled news appears in public search'
-        sqlcmd -S localhost -E -C -b -I -d $db -Q "WITH numbers AS (SELECT TOP (101) ROW_NUMBER() OVER (ORDER BY object_id) AS n FROM sys.all_objects) INSERT dbo.ContactMessages (Name, Email, Subject, Body, Received, ReadAt, TrackingToken) SELECT 'Inbox visitor', 'inbox@example.test', CONCAT('Inbox fixture ', n, '.'), 'Test text', SYSDATETIMEOFFSET(), CASE WHEN n > 1 THEN SYSDATETIMEOFFSET() END, NEWID() FROM numbers ORDER BY n;"
+        Invoke-TestSql $db "WITH numbers AS (SELECT TOP (101) ROW_NUMBER() OVER (ORDER BY object_id) AS n FROM sys.all_objects) INSERT dbo.ContactMessages (Name, Email, Subject, Body, Received, ReadAt, TrackingToken) SELECT 'Inbox visitor', 'inbox@example.test', CONCAT('Inbox fixture ', n, '.'), 'Test text', SYSDATETIMEOFFSET(), CASE WHEN n > 1 THEN SYSDATETIMEOFFSET() END, NEWID() FROM numbers ORDER BY n;"
         $inboxPath='/Editorial/Intake/Messages'
         $firstInbox=Page $inboxPath $editor
         Check (([regex]::Matches($firstInbox.Content, '<article class="listed">')).Count -eq 10 -and $firstInbox.Content -match 'rel="next"' -and $firstInbox.Content -notmatch 'rel="prev"') 'inbox shows ten messages and a next page'
@@ -498,7 +531,7 @@ try {
         $replyFromLast=Form $replyLink $editor $lastInbox @{Text='Reply on page eleven'}
         Check ($replyFromLast.BaseResponse.RequestMessage.RequestUri.Query -eq '?p=11' -and $replyFromLast.Content -match 'Reply on page eleven') 'reply keeps the editor on the current inbox page'
 
-        sqlcmd -S localhost -E -C -b -I -d $db -Q "WITH nextUnread AS (SELECT TOP (12) ReadAt FROM dbo.ContactMessages WHERE Subject LIKE 'Inbox fixture %' AND RepliedAt IS NULL ORDER BY Id DESC) UPDATE nextUnread SET ReadAt=NULL;"
+        Invoke-TestSql $db "WITH nextUnread AS (SELECT TOP (12) ReadAt FROM dbo.ContactMessages WHERE Subject LIKE 'Inbox fixture %' AND RepliedAt IS NULL ORDER BY Id DESC) UPDATE nextUnread SET ReadAt=NULL;"
         $secondInbox=Page "${inboxPath}?p=2" $editor
         $readLink=[regex]::Match($secondInbox.Content, 'action="(/Editorial/Intake/MarkRead/\d+\?p=2)"').Groups[1].Value
         Check ($readLink.Length -gt 0) 'mark-read form carries the inbox page'
@@ -524,7 +557,7 @@ try {
             $sourcePdf=Page '/issues/1/pdf' $anonymous
             Stop-Process -Id $server.Id
             $server.WaitForExit()
-            $env:ConnectionStrings__Journal="Server=localhost;Database=$restoreTestDatabase;Integrated Security=True;TrustServerCertificate=True"
+            $env:ConnectionStrings__Journal="Server=$SqlServer;Database=$restoreTestDatabase;Integrated Security=True;TrustServerCertificate=True"
             $server=Start-Process dotnet -ArgumentList ('"'+$dll+'"') -PassThru -WindowStyle Hidden -RedirectStandardOutput "$scratch/restored.out" -RedirectStandardError "$scratch/restored.err"
             $reader=[Microsoft.PowerShell.Commands.WebRequestSession]::new()
             $copyReady=$false
@@ -552,12 +585,12 @@ try {
 } finally {
     Pop-Location
     if ($VerifyRecovery -and $restoreTestDatabase -match '\AMedicalJournal_Restore_Check_[a-f0-9]{32}\z') {
-        sqlcmd -S localhost -E -C -b -Q "IF DB_ID(N'$restoreTestDatabase') IS NOT NULL BEGIN ALTER DATABASE [$restoreTestDatabase] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [$restoreTestDatabase]; END;"
+        Invoke-TestSql master "IF DB_ID(N'$restoreTestDatabase') IS NOT NULL BEGIN ALTER DATABASE [$restoreTestDatabase] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [$restoreTestDatabase]; END;"
     }
     if ($recoveryBackup -and (Split-Path -Leaf $recoveryBackup.Path) -like "${db}_*.bak") {
         Remove-Item -LiteralPath $recoveryBackup.Path
     }
     if($db -match '^MedicalJournal_Check_[0-9a-f]{32}$'){
-        sqlcmd -S localhost -E -C -b -Q "IF DB_ID(N'$db') IS NOT NULL BEGIN ALTER DATABASE [$db] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [$db]; END;"
+        Invoke-TestSql master "IF DB_ID(N'$db') IS NOT NULL BEGIN ALTER DATABASE [$db] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [$db]; END;"
     }
 }

@@ -1,0 +1,50 @@
+name: Build and verify
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build Release
+        run: dotnet build MedicalJournal.slnx --configuration Release
+      - name: Test domain rules
+        run: dotnet test tests/MedicalJournal.Domain.Tests/MedicalJournal.Domain.Tests.csproj --configuration Release --no-build --logger trx
+      - name: Prepare SQL Server LocalDB
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          Get-OdbcDriver -Name 'ODBC Driver * for SQL Server' -Platform '64-bit' | Select-Object Name
+          sqllocaldb start MSSQLLocalDB
+      - name: Exercise local SQL Server and MVC
+        shell: pwsh
+        run: ./tests/Test-JournalPhase.ps1 -SqlServer '(localdb)\MSSQLLocalDB' -Configuration Release
+      - name: Upload diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-diagnostics
+          path: |
+            tests/**/TestResults/*.trx
+            .cli/phase-tests/**/*.out
+            .cli/phase-tests/**/*.err
+          if-no-files-found: ignore

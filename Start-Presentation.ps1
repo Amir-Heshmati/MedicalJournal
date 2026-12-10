@@ -2,6 +2,8 @@
 param(
     [ValidateRange(1024, 65535)]
     [int]$Port = 5047,
+    [ValidatePattern('\A(?:localhost(?:\\[A-Za-z][A-Za-z0-9_]{0,15})?|\(localdb\)\\[A-Za-z][A-Za-z0-9_]{0,63})\z')]
+    [string]$SqlServer = 'localhost',
     [switch]$PrepareOnly
 )
 
@@ -10,7 +12,8 @@ $PSNativeCommandUseErrorActionPreference = $true
 $project = Join-Path $PSScriptRoot 'src/MedicalJournal.Web'
 $artifacts = Join-Path $PSScriptRoot '.cli/presentation-build'
 $settings = @{
-    ConnectionStrings__Journal = 'Server=localhost;Database=MedicalJournal_Presentation;Integrated Security=True;TrustServerCertificate=True'
+    ConnectionStrings__Journal = "Server=$SqlServer;Database=MedicalJournal_Presentation;Integrated Security=True;TrustServerCertificate=True"
+    ASPNETCORE_ENVIRONMENT = 'Development'
     LocalPort = "$Port"
     NUGET_PACKAGES = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $PSScriptRoot '.cli/packages' }
     PreviewMode = 'true'
