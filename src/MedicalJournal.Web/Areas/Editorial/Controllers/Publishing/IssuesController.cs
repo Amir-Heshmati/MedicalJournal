@@ -11,6 +11,10 @@ namespace MedicalJournal.Web.Areas.Editorial.Controllers.Publishing;
 [Route("Editorial/Desk/[action]/{id?}")]
 public sealed class IssuesController(IEditorialWorkflow workflow) : EditorialChangeController
 {
+    [HttpGet("/Editorial/Issues")]
+    public async Task<IActionResult> Open(CancellationToken ct)
+        => View(await workflow.OpenIssuesAsync(ct));
+
     [HttpGet]
     public IActionResult Files(int id)
     {
@@ -62,7 +66,7 @@ public sealed class IssuesController(IEditorialWorkflow workflow) : EditorialCha
             try
             {
                 await workflow.CreateIssueAsync(form.Number, form.Title, ct);
-                return RedirectToAction(nameof(DeskController.Index), "Desk");
+                return RedirectToAction(nameof(Open));
             }
             catch (InvalidOperationException ex)
             {

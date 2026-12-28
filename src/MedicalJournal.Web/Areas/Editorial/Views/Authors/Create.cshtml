@@ -1,17 +1,20 @@
 @using MedicalJournal.Web.Areas.Editorial.ViewModels.Authors
 @model CreateAuthorForm
 @{ ViewData["Title"] = "عضو جدید"; }
-<a asp-action="Index">بازگشت به اعضا</a>
-<h1 class="mt-3">عضو جدید</h1>
+<header class="editorial-heading"><div><span class="editorial-eyebrow">مدیریت نشریه / تیم</span><h1>عضو جدید</h1><p>نقش نویسنده یا داور را پیش از ساخت حساب انتخاب کنید.</p></div><a asp-action="Index">بازگشت به اعضا</a></header>
 <form class="editor-form" asp-action="Create" method="post">
     <div asp-validation-summary="All"></div>
+    <fieldset class="editorial-form-section"><legend>نقش و هویت</legend>
     <label asp-for="Role">نقش حساب</label>
     <select asp-for="Role" class="form-select"><option value="Author">نویسنده</option><option value="Reviewer">داور</option></select>
     <label asp-for="DisplayName">نام نمایشی در سایت</label>
     <input class="form-control" asp-for="DisplayName" maxlength="120" required>
+    </fieldset>
+    <fieldset class="editorial-form-section"><legend>اطلاعات ورود</legend>
     <label asp-for="UserName">نام کاربری</label>
     <input class="form-control" asp-for="UserName" maxlength="80" autocomplete="off" dir="ltr" required>
     <label asp-for="Password">رمز عبور اولیه</label>
     <input class="form-control" asp-for="Password" type="password" maxlength="128" autocomplete="new-password" dir="ltr" required>
+    </fieldset>
     <button class="btn btn-primary" type="submit">ساخت حساب</button>
 </form>

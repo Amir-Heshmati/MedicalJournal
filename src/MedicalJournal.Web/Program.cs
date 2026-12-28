@@ -81,6 +81,9 @@ app.Use(async (context, next) =>
     context.Response.Headers.XContentTypeOptions = "nosniff";
     await next(context);
 });
+// Serve local assets directly before the endpoint-backed static asset mapping.
+// This also keeps styles and images available when a precompressed variant is absent.
+app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();

@@ -1,0 +1,75 @@
+@inject IConfiguration Configuration
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var isEditor = User.IsInRole("Editor");
+    var canPublish = isEditor || User.IsInRole("Author");
+    var homeController = canPublish ? "Desk" : "Intake";
+}
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@ViewData["Title"] | پنل نشریه پزشکی</title>
+    <link rel="icon" href="~/brand.png" asp-append-version="true">
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.rtl.min.css">
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/editorial.css" asp-append-version="true">
+</head>
+<body class="editorial-app">
+    <a class="visually-hidden-focusable skip-link" href="#main">رفتن به محتوا</a>
+    <div class="editorial-shell">
+        <aside class="editorial-sidebar" aria-label="ناوبری پنل">
+            <a class="editorial-brand" asp-area="Editorial" asp-controller="@homeController" asp-action="Index">
+                <img src="~/brand.png" alt="" width="40" height="40">
+                <span><strong>نشریه پزشکی</strong><small>فضای کار تیم نشریه</small></span>
+            </a>
+            @if (Configuration.GetValue<bool>("PreviewMode")) { <span class="editorial-preview">نسخه نمونه</span> }
+            <details class="editorial-menu"><summary>بخش‌های پنل <span aria-hidden="true">☰</span></summary>
+            <nav class="editorial-nav" aria-label="بخش‌های پنل">
+                <div class="editorial-nav-group">
+                    <span class="editorial-nav-title">فضای کار</span>
+                    @if (canPublish)
+                    {
+                        <a asp-area="Editorial" asp-controller="Desk" asp-action="Index" aria-current="@(controller == "Desk" ? "page" : null)">میز کار و محتوا</a>
+                    }
+                    <a asp-area="Editorial" asp-controller="Intake" asp-action="Index" aria-current="@(controller == "Intake" ? "page" : null)">مقالات ارسالی و داوری</a>
+                </div>
+                @if (canPublish)
+                {
+                    <div class="editorial-nav-group">
+                        <span class="editorial-nav-title">تولید و انتشار</span>
+                        <a asp-area="Editorial" asp-controller="Drafts" asp-action="Create" aria-current="@(controller == "Drafts" ? "page" : null)">ثبت محتوای جدید</a>
+                        @if (isEditor)
+                        {
+                            <a asp-area="Editorial" asp-controller="Issues" asp-action="Open" aria-current="@(controller is "Issues" or "Schedule" ? "page" : null)">شماره‌های نشریه</a>
+                            <a asp-area="Editorial" asp-controller="PublishedNews" asp-action="Index" aria-current="@(controller == "PublishedNews" ? "page" : null)">خبرهای منتشرشده</a>
+                        }
+                    </div>
+                }
+                @if (isEditor)
+                {
+                    <div class="editorial-nav-group">
+                        <span class="editorial-nav-title">مدیریت نشریه</span>
+                        <a asp-area="Editorial" asp-controller="ContactInbox" asp-action="Messages" aria-current="@(controller == "ContactInbox" ? "page" : null)">صندوق پیام‌ها</a>
+                        <a asp-area="Editorial" asp-controller="Authors" asp-action="Index" aria-current="@(controller == "Authors" ? "page" : null)">اعضای تیم</a>
+                        <a asp-area="Editorial" asp-controller="Reports" asp-action="Index" aria-current="@(controller == "Reports" ? "page" : null)">گزارش وضعیت</a>
+                    </div>
+                }
+            </nav>
+            </details>
+        </aside>
+        <div class="editorial-workspace">
+            <header class="editorial-topbar">
+                <div><span class="editorial-eyebrow">پنل نشریه / @(isEditor ? "سردبیر" : User.IsInRole("Reviewer") && !canPublish ? "داور" : "نویسنده")</span><strong>@ViewData["Title"]</strong></div>
+                <div class="editorial-topbar-actions">
+                    <a asp-area="" asp-controller="Home" asp-action="Index">سایت عمومی <span aria-hidden="true">↗</span></a>
+                    <form asp-area="" asp-controller="Account" asp-action="Logout" method="post"><button class="editorial-logout" type="submit"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5M15 12H3M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>خروج از حساب</span></button></form>
+                </div>
+            </header>
+            <main id="main" class="editorial-main">@RenderBody()</main>
+        </div>
+    </div>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

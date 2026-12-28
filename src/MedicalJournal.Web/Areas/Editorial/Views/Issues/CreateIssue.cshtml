@@ -1,10 +1,12 @@
 @using MedicalJournal.Web.Areas.Editorial.ViewModels.Issues
 @model IssueForm
 @{ ViewData["Title"] = "شماره جدید"; }
-<h1>شماره جدید</h1>
+<header class="editorial-heading"><div><span class="editorial-eyebrow">تولید و انتشار / شماره‌ها</span><h1>شماره جدید</h1><p>شماره را بسازید، سپس مطالب و فایل‌های آن را آماده کنید.</p></div></header>
 <form asp-action="CreateIssue" method="post" class="editor-form">
     <div asp-validation-summary="All"></div>
+    <fieldset class="editorial-form-section"><legend>مشخصات شماره</legend>
     <label asp-for="Number">شماره</label><input asp-for="Number" class="form-control" min="1">
     <label asp-for="Title">عنوان</label><input asp-for="Title" class="form-control">
+    </fieldset>
     <button class="btn btn-primary">ایجاد شماره</button>
 </form>

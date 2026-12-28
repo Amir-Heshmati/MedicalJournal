@@ -3,9 +3,8 @@
 @model SubmissionQueuePage
 @using System.Globalization
 @{ ViewData["Title"] = "مقالات ارسالی و داوری"; }
-@if (Model.IsEditor || User.IsInRole("Author")) { <a asp-controller="Desk" asp-action="Index">بازگشت به پنل</a> }
-<h1 class="mt-3">مقالات ارسالی و داوری</h1>
-<form asp-action="Index" method="get" class="editor-form mb-3">
+<header class="editorial-heading"><div><span class="editorial-eyebrow">گردش کار / داوری</span><h1>مقالات ارسالی و داوری</h1><p>@(Model.IsEditor ? "واگذاری داور، بررسی نظر و تصمیم سردبیر" : "مقاله‌های در دسترس و وضعیت داوری")</p></div></header>
+<form asp-action="Index" method="get" class="editor-form editorial-filter mb-3" role="search" aria-label="فیلتر مقالات ارسالی">
     <label for="intake-query">جستجو در عنوان یا چکیده</label>
     <input id="intake-query" name="q" type="search" class="form-control" value="@Model.Filter.Query" maxlength="160">
     <label for="intake-status">وضعیت مقاله</label>
@@ -33,11 +32,12 @@
         <a class="text-link" asp-action="Index">پاک کردن فیلترها</a>
     </div>
 </form>
-<p class="archive-count">@Model.Results.TotalItems مقاله</p>
-@if (Model.Results.Items.Count == 0) { <p>مقاله‌ای با این فیلترها پیدا نشد.</p> }
+<p class="archive-count">@Model.Results.TotalItems مقاله در صف</p>
+@if (Model.Results.Items.Count == 0) { <p class="editorial-empty">مقاله‌ای با این فیلترها پیدا نشد.</p> }
 @foreach (var item in Model.Results.Items)
 {
-    <article class="listed">
+    <article class="listed editorial-queue-item">
+        <div class="editorial-item-kicker"><span>دور داوری</span><span class="editorial-status">@item.Status.Label()</span></div>
         <h2><a asp-action="Submission" asp-route-id="@item.Id">@item.Title</a></h2>
         <div class="story-meta">
             <span>@item.Status.Label()</span>

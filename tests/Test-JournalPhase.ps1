@@ -28,7 +28,7 @@ $env:Setup__Author__Password=$pass
 $env:Setup__Editor__Password=$pass
 $env:Logging__LogLevel__Microsoft='Warning'
 $env:LocalPort="$Port"
-$env:ASPNETCORE_ENVIRONMENT='Development'
+$env:ASPNETCORE_ENVIRONMENT='Production'
 $base="http://127.0.0.1:$Port"
 $web = Join-Path $root 'src/MedicalJournal.Web'
 $scratch = Join-Path $root ".cli/phase-tests/$db"
@@ -97,6 +97,18 @@ try {
         Check ($emptyReport.Content -match 'id="report-overdue">0</dd>' -and $emptyReport.Content -match 'id="report-published-issues">0</dd>' -and $emptyReport.Content -match 'مطلبی برای انتشار زمان‌بندی نشده است') 'empty report renders zero metrics'
         Check ((Page $reportPath $anonymous).BaseResponse.RequestMessage.RequestUri.AbsolutePath -eq '/account/login' -and (Page $reportPath $author).StatusCode -eq 403) 'report is restricted to editors'
         Check ((Page '/Editorial' $editor).Content -match 'href="/Editorial/Reports"' -and (Page '/Editorial' $author).Content -notmatch 'href="/Editorial/Reports"') 'report link is limited to editor desk'
+        $editorDesk=(Page '/Editorial' $editor).Content
+        $authorDesk=(Page '/Editorial' $author).Content
+        Check ($editorDesk -match 'class="editorial-shell"' -and $editorDesk -match 'id="management-heading"' -and $editorDesk -notmatch 'id="open-issues-heading"' -and $editorDesk -match 'href="/css/editorial.css' -and $editorDesk -notmatch 'class="site-header"') 'editor workspace separates public shell and management sections'
+        Check ($authorDesk -match 'class="editorial-shell"' -and $authorDesk -match 'id="workflow-heading"' -and $authorDesk -notmatch 'id="management-heading"' -and $authorDesk -notmatch 'href="/Editorial/Authors"') 'author workspace hides editor management'
+        Check ((Page '/' $anonymous).Content -match 'class="site-header"' -and (Page '/' $anonymous).Content -notmatch 'class="editorial-shell"') 'public site keeps its own shell'
+        Check ((Page '/css/editorial.css' $anonymous).StatusCode -eq 200) 'editorial stylesheet is served locally'
+        $compressedStylesheet = Invoke-WebRequest "$base/css/editorial.css" -Headers @{ 'Accept-Encoding' = 'gzip' } -SkipHttpErrorCheck
+        Check ($compressedStylesheet.StatusCode -eq 200 -and $compressedStylesheet.Content -match '\.editorial-shell') 'production browser receives nonempty editorial stylesheet'
+        Check ((Page '/Editorial/Intake' $editor).Content -match 'aria-label="فیلتر مقالات ارسالی"' -and (Page '/Editorial/Intake' $editor).Content -match 'class="editorial-shell"') 'intake queue uses editorial workspace'
+        Check ($emptyReport.Content -match 'مدیریت نشریه / گزارش' -and $emptyReport.Content -match 'report-attention') 'report groups attention and management metrics'
+        Check ((Page '/Editorial/Authors' $editor).Content -match 'id="team-list-heading"' -and (Page '/Editorial/Authors' $author).StatusCode -eq 403) 'team list is grouped and editor restricted'
+        Check ((Page '/Editorial/Intake/Messages' $editor).Content -match 'صندوق ورودی' -and (Page '/Editorial/Intake/Messages' $author).StatusCode -eq 403) 'contact inbox has editor-only grouped view'
         Check ((Page '/Editorial/Desk/CreateIssue' $author).StatusCode -eq 403) 'author cannot create issue'
         $response=Form '/Editorial/Desk/CreateIssue' $editor (Page '/Editorial/Desk/CreateIssue' $editor) @{Number=1;Title='Medical issue smoke'}
         Check ($response.Content -match 'Medical issue smoke') 'issue creation'
@@ -415,14 +427,32 @@ try {
             }
         }
         $editorDesk=Page '/Editorial' $editor
+        Check ($editorDesk.Content -match 'class="editorial-topbar-actions"' -and $editorDesk.Content -match 'action="/Account/Logout"' -and $editorDesk.Content -match 'href="/"') 'desk exposes public site and logout in topbar'
+        $inboxNavigation=Page '/Editorial/Intake/Messages' $editor
+        Check ($inboxNavigation.Content -match 'class="editorial-topbar-actions"' -and $inboxNavigation.Content -match 'action="/Account/Logout"') 'long inbox retains topbar actions'
+        $newsArchive=Page '/Editorial/PublishedNews' $editor
+        Check ($newsArchive.StatusCode -eq 200 -and $newsArchive.Content -match 'خبرهای منتشرشده' -and $newsArchive.Content -notmatch 'Issue article smoke') 'published news has editor-only page and excludes issue articles'
+        Check ((Page '/Editorial/PublishedNews' $author).StatusCode -eq 403 -and (Page '/Editorial/PublishedNews' $reviewSession).StatusCode -eq 403) 'news archive denies non-editors'
+        Check ((Page '/Editorial/PublishedNews?status=Draft' $editor).StatusCode -eq 400) 'news archive rejects active-work status'
+        $withdrawnArchive=Page '/Editorial/PublishedNews?status=Withdrawn' $editor
+        Check ($withdrawnArchive.Content -match 'Corrected research report' -and $withdrawnArchive.Content -notmatch 'Archive lab 5') 'news archive filters withdrawn status independently'
+        $openIssues=Page '/Editorial/Issues' $editor
+        Check ($openIssues.StatusCode -eq 200 -and $openIssues.Content -match 'شماره‌های نشریه' -and $openIssues.Content -match 'شماره جدید') 'open issues have a separate page'
+        Check ((Page '/Editorial/Issues' $author).StatusCode -eq 403 -and $editorDesk.Content -notmatch 'id="open-issues-heading"') 'open issues are editor-only and absent from desk'
+        Check ($editorDesk.Content -notmatch 'Archive lab 1' -and (Page '/Editorial?status=Published' $editor).Content -match 'Archive lab 1') 'desk defaults to active work while explicit published filter remains available'
         $queueAuthor=[regex]::Match($editorDesk.Content, '<option value="([^"]+)">check-author</option>').Groups[1].Value
         Check ($queueAuthor.Length -gt 0) 'editor can select a desk author'
-        $filteredDesk=Page "/Editorial?q=Archive&author=$queueAuthor" $editor
-        Check (([regex]::Matches($filteredDesk.Content, '<article class="desk-row">')).Count -eq 10 -and $filteredDesk.Content -match 'rel="next"') 'desk search filters and pages results'
-        $deskNext=[regex]::Match($filteredDesk.Content, 'rel="next"[^>]*href="([^"]+)"|href="([^"]+)" rel="next"')
-        $deskNextUrl=[Net.WebUtility]::HtmlDecode($deskNext.Groups[1].Value+$deskNext.Groups[2].Value)
-        Check ($deskNextUrl -match 'q=Archive' -and $deskNextUrl -match "author=$queueAuthor" -and $deskNextUrl -match 'p=2') 'desk pagination preserves author and query'
-        Check (([regex]::Matches((Page $deskNextUrl $editor).Content, '<article class="desk-row">')).Count -eq 2) 'desk next page has the remaining two matches'
+        $filteredDesk=Page "/Editorial?q=Archive&author=$queueAuthor&status=Published" $editor
+        Check (([regex]::Matches($filteredDesk.Content, '<article class="desk-row editorial-queue-item">')).Count -eq 8 -and $filteredDesk.Content -notmatch 'rel="next"') 'desk explicit published filter finds archived news'
+        $filteredDesk=Page "/Editorial?q=Archive&author=$queueAuthor&status=Draft" $editor
+        Check ($filteredDesk.Content -match 'Archive queue draft 1' -and $filteredDesk.Content -match 'Archive queue draft 2' -and $filteredDesk.Content -notmatch 'Archive lab 5') 'desk explicit draft filter finds active work'
+        $filteredDesk=Page "/Editorial/PublishedNews?q=Archive" $editor
+        Check (([regex]::Matches($filteredDesk.Content, '<article class="desk-row editorial-queue-item">')).Count -eq 8) 'news archive filters published news on server'
+        Check ((Page '/Editorial/PublishedNews?q=Archive&p=999' $editor).Content -match 'Archive lab') 'news archive clamps out-of-range pagination'
+        $filteredDesk=Page "/Editorial?q=Archive&author=$queueAuthor&status=Published&p=2" $editor
+        Check ($filteredDesk.Content -notmatch 'rel="next"') 'out-of-range published desk page is clamped'
+        $filteredDesk=Page "/Editorial?q=Archive&author=$queueAuthor&status=Published" $editor
+        # Published-only results fit one page; queue pagination is exercised below with draft fixtures.
         Check ((Page "/Editorial?q=Peer&author=$queueAuthor" $author).Content -notmatch 'Peer review fixture') 'author queue stays scoped to own work'
         $assigned=Page "/Editorial/Intake?q=Peer&status=Accepted&reviewer=$reviewer" $editor
         Check ($assigned.Content -match 'Peer review fixture' -and $assigned.Content -match 'Phase Reviewer') 'intake combines title status and reviewer'
@@ -434,11 +464,11 @@ try {
             }
         }
         $intakeQueue=Page '/Editorial/Intake?q=Queue&status=Received&reviewer=unassigned' $editor
-        Check (([regex]::Matches($intakeQueue.Content, '<article class="listed">')).Count -eq 10) 'intake queue paginates filtered results'
+        Check (([regex]::Matches($intakeQueue.Content, '<article class="listed editorial-queue-item">')).Count -eq 10) 'intake queue paginates filtered results'
         $intakeNext=[regex]::Match($intakeQueue.Content, 'rel="next"[^>]*href="([^"]+)"|href="([^"]+)" rel="next"')
         $intakeNextUrl=[Net.WebUtility]::HtmlDecode($intakeNext.Groups[1].Value+$intakeNext.Groups[2].Value)
         Check ($intakeNextUrl -match 'q=Queue' -and $intakeNextUrl -match 'status=Received' -and $intakeNextUrl -match 'reviewer=unassigned' -and $intakeNextUrl -match 'p=2') 'intake pagination preserves all filters'
-        Check (([regex]::Matches((Page $intakeNextUrl $editor).Content, '<article class="listed">')).Count -eq 1) 'intake next page has the remaining match'
+        Check (([regex]::Matches((Page $intakeNextUrl $editor).Content, '<article class="listed editorial-queue-item">')).Count -eq 1) 'intake next page has the remaining match'
         Check ((Page '/Editorial/Intake?q=Queue&reviewer=unassigned' $reviewSession).Content -notmatch 'Queue manuscript') 'reviewer cannot enumerate unassigned submissions'
         $otherDesk = Page '/Editorial' $newSession
         Check ((Page '/Editorial/Desk/Edit/16' $newSession).StatusCode -eq 403) 'author cannot open another author draft by ID'
@@ -517,12 +547,12 @@ try {
         Invoke-TestSql $db "WITH numbers AS (SELECT TOP (101) ROW_NUMBER() OVER (ORDER BY object_id) AS n FROM sys.all_objects) INSERT dbo.ContactMessages (Name, Email, Subject, Body, Received, ReadAt, TrackingToken) SELECT 'Inbox visitor', 'inbox@example.test', CONCAT('Inbox fixture ', n, '.'), 'Test text', SYSDATETIMEOFFSET(), CASE WHEN n > 1 THEN SYSDATETIMEOFFSET() END, NEWID() FROM numbers ORDER BY n;"
         $inboxPath='/Editorial/Intake/Messages'
         $firstInbox=Page $inboxPath $editor
-        Check (([regex]::Matches($firstInbox.Content, '<article class="listed">')).Count -eq 10 -and $firstInbox.Content -match 'rel="next"' -and $firstInbox.Content -notmatch 'rel="prev"') 'inbox shows ten messages and a next page'
+        Check (([regex]::Matches($firstInbox.Content, '<article class="listed editorial-message">')).Count -eq 10 -and $firstInbox.Content -match 'rel="next"' -and $firstInbox.Content -notmatch 'rel="prev"') 'inbox shows ten messages and a next page'
         $unreadIndex=$firstInbox.Content.IndexOf('Inbox fixture 1.')
         $newestIndex=$firstInbox.Content.IndexOf('Inbox fixture 101.')
         Check ($unreadIndex -ge 0 -and $newestIndex -gt $unreadIndex) 'unread messages stay ahead of newer read messages'
         $lastInbox=Page "${inboxPath}?p=11" $editor
-        Check (([regex]::Matches($lastInbox.Content, '<article class="listed">')).Count -eq 2 -and $lastInbox.Content -match 'Local contact check' -and $lastInbox.Content -match 'rel="prev"' -and $lastInbox.Content -notmatch 'rel="next"') 'inbox reaches messages beyond the former hundred-message limit'
+        Check (([regex]::Matches($lastInbox.Content, '<article class="listed editorial-message">')).Count -eq 2 -and $lastInbox.Content -match 'Local contact check' -and $lastInbox.Content -match 'rel="prev"' -and $lastInbox.Content -notmatch 'rel="next"') 'inbox reaches messages beyond the former hundred-message limit'
         $clampedInbox=Page "${inboxPath}?p=999" $editor
         Check ($clampedInbox.Content -match 'صفحه 11 از 11') 'inbox clamps out-of-range pages'
         Check ((Page "${inboxPath}?p=invalid" $editor).StatusCode -eq 400 -and (Page "${inboxPath}?p=11" $author).StatusCode -eq 403) 'inbox rejects malformed pages and preserves editor access'

@@ -1,0 +1,31 @@
+@using MedicalJournal.Domain.Content
+@model MedicalJournal.Web.Areas.Editorial.ViewModels.Desk.NewsArchivePage
+@{ ViewData["Title"] = "خبرهای منتشرشده"; }
+<div class="editorial-heading"><div><span class="editorial-eyebrow">تولید و انتشار / اخبار</span><h1>خبرهای منتشرشده</h1><p>خبرهای عمومی و خبرهای خارج‌شده از انتشار را جداگانه بررسی کنید.</p></div></div>
+<form asp-action="Index" method="get" class="editor-form editorial-filter" role="search" aria-label="فیلتر خبرهای منتشرشده">
+    <label for="news-query">جستجو در عنوان یا خلاصه</label>
+    <input id="news-query" name="q" type="search" class="form-control" maxlength="160" value="@Model.Filter.Query">
+    <label for="news-status">وضعیت خبر</label>
+    <select id="news-status" name="status" class="form-select">
+        <option value="Published" selected="@(Model.Filter.Status == PublicationStatus.Published)">منتشرشده</option>
+        <option value="Withdrawn" selected="@(Model.Filter.Status == PublicationStatus.Withdrawn)">خارج از انتشار</option>
+    </select>
+    <div class="actions"><button class="btn btn-primary" type="submit">اعمال فیلتر</button></div>
+</form>
+<p class="archive-count">@Model.Results.TotalItems خبر</p>
+@if (Model.Results.Items.Count == 0) { <p class="editorial-empty">خبری با این فیلتر پیدا نشد.</p> }
+@foreach (var item in Model.Results.Items)
+{
+    <article class="desk-row editorial-queue-item">
+        <div><div class="editorial-item-kicker"><span>خبر</span><span class="editorial-status">@(item.Status == PublicationStatus.Published ? "منتشرشده" : "خارج از انتشار")</span></div><h2>@item.Title</h2><p class="story-meta">مسئول مطلب: @item.AuthorName</p></div>
+        <div class="desk-actions"><a asp-action="ManageNews" asp-route-id="@item.Id">مدیریت خبر و سابقه تغییرات</a></div>
+    </article>
+}
+@if (Model.Results.TotalPages > 1)
+{
+    <nav class="archive-pagination" aria-label="صفحه‌بندی خبرها">
+        @if (Model.Results.Number > 1) { <a asp-action="Index" asp-route-q="@Model.Filter.Query" asp-route-status="@Model.Filter.Status" asp-route-p="@(Model.Results.Number - 1)" rel="prev">صفحه قبل</a> }
+        <span aria-current="page">صفحه @Model.Results.Number از @Model.Results.TotalPages</span>
+        @if (Model.Results.Number < Model.Results.TotalPages) { <a asp-action="Index" asp-route-q="@Model.Filter.Query" asp-route-status="@Model.Filter.Status" asp-route-p="@(Model.Results.Number + 1)" rel="next">صفحه بعد</a> }
+    </nav>
+}

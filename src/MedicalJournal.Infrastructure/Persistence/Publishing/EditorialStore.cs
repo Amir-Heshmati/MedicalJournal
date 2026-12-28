@@ -16,6 +16,10 @@ public sealed class EditorialStore(JournalDbContext db) : IEditorialStore
     public async Task<QueuePage<EditorialItem>> DeskAsync(string user, bool editor, DeskFilter filter, CancellationToken ct)
     {
         var query = db.Publications.AsNoTracking().Where(x => editor || x.AuthorId == user);
+        if (filter.ActiveOnly && filter.Status is null)
+            query = query.Where(x => x.Status != PublicationStatus.Published && x.Status != PublicationStatus.Withdrawn);
+        if (filter.Kind is { } kind)
+            query = query.Where(x => x.Kind == kind);
         if (filter.Status is { } status)
             query = query.Where(x => x.Status == status);
         if (editor && !string.IsNullOrEmpty(filter.Author))

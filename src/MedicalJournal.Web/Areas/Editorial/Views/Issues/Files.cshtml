@@ -1,11 +1,13 @@
 @model MedicalJournal.Web.Areas.Editorial.ViewModels.Issues.IssueFilesForm
 @{ ViewData["Title"] = "فایل‌های شماره"; }
-<h1>فایل‌های شماره</h1>
+<header class="editorial-heading"><div><span class="editorial-eyebrow">تولید و انتشار / شماره‌ها</span><h1>فایل‌های شماره</h1><p>جلد و نسخه خواندنی را پیش از انتشار آماده کنید.</p></div><a asp-controller="Issues" asp-action="PreviewIssue" asp-route-id="@ViewData["IssueId"]">پیش‌نمایش شماره</a></header>
 <form asp-action="Files" asp-route-id="@ViewData["IssueId"]" enctype="multipart/form-data" method="post" class="editor-form">
     <div asp-validation-summary="All"></div>
+    <fieldset class="editorial-form-section"><legend>فایل‌های قابل انتشار</legend>
     <label asp-for="Cover">جلد JPEG، حداکثر ۲ مگابایت</label>
     <input asp-for="Cover" type="file" accept=".jpg,.jpeg,image/jpeg" class="form-control">
     <label asp-for="Pdf">نسخه PDF، حداکثر ۱۰ مگابایت</label>
     <input asp-for="Pdf" type="file" accept=".pdf,application/pdf" class="form-control">
+    </fieldset>
     <button class="btn btn-primary">ذخیره فایل‌ها</button>
 </form>

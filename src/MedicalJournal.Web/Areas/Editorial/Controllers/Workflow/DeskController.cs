@@ -27,9 +27,9 @@ public sealed class DeskController(IEditorialWorkflow workflow, IContactInbox in
         if (IsEditor)
             ViewData["UnreadContacts"] = await inbox.UnreadContactsAsync(ct);
 
-        var filter = new DeskFilter(query, status, IsEditor ? author : null, p ?? 1);
+        var filter = new DeskFilter(query, status, IsEditor ? author : null, p ?? 1, ActiveOnly: true);
         return View(new DeskPage(await workflow.DeskAsync(UserId, IsEditor, filter, ct),
-            await workflow.OpenIssuesAsync(ct), UserId, IsEditor, filter,
+            [], UserId, IsEditor, filter,
             IsEditor ? await workflow.DeskAuthorsAsync(ct) : []));
     }
 }

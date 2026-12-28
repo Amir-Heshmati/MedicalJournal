@@ -1,9 +1,10 @@
 @using MedicalJournal.Web.Areas.Editorial.ViewModels.Drafts
 @model DraftForm
 @{ ViewData["Title"] = "پیش‌نویس جدید"; }
-<h1>پیش‌نویس جدید</h1>
-<form asp-action="Create" method="post" enctype="multipart/form-data" class="editor-form">
+<header class="editorial-heading"><div><span class="editorial-eyebrow">تولید و انتشار / پیش‌نویس</span><h1>پیش‌نویس جدید</h1><p>خبر مستقل منتشر می‌شود؛ مطلب نشریه را می‌توان به شماره باز پیوند داد.</p></div></header>
+<form asp-action="Create" method="post" enctype="multipart/form-data" class="editor-form editorial-form-wide">
     <div asp-validation-summary="All"></div>
+    <fieldset class="editorial-form-section"><legend>شناسه محتوا</legend>
     <label asp-for="Title">عنوان</label><input asp-for="Title" class="form-control">
     <label asp-for="Kind">نوع محتوا</label>
     <select asp-for="Kind" class="form-select"><option value="News">خبر پزشکی</option><option value="Article">مطلب نشریه</option></select>
@@ -12,12 +13,17 @@
         <option value="">بدون شماره</option>
         @foreach (var issue in Model.Issues) { <option value="@issue.Id">@issue.Number · @issue.Title</option> }
     </select>
+    </fieldset>
+    <fieldset class="editorial-form-section"><legend>متن و منابع</legend>
     <label asp-for="Summary">خلاصه</label><textarea asp-for="Summary" class="form-control" rows="2"></textarea>
     <label asp-for="Body">متن</label><textarea asp-for="Body" class="form-control" rows="10"></textarea>
     <label asp-for="References">منابع، هر منبع در یک سطر</label>
     <textarea asp-for="References" class="form-control" rows="3" maxlength="6000"></textarea>
+    </fieldset>
+    <fieldset class="editorial-form-section"><legend>نمایش خبر</legend>
     <partial name="_NewsCategory" model="Model" />
     <partial name="_NewsPhotoFields" model="Model" />
+    </fieldset>
     <button class="btn btn-primary">ذخیره پیش‌نویس</button>
 </form>
 @section Scripts { <script src="~/js/news-photo.js" asp-append-version="true" defer></script> }

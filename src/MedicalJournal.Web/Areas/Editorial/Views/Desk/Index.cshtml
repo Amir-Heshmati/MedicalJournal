@@ -13,32 +13,43 @@
     };
 }
 @{ ViewData["Title"] = "پنل نشریه"; }
-<h1>پنل نشریه</h1>
+<div class="editorial-heading"><div><span class="editorial-eyebrow">فضای کار / @(Model.IsEditor ? "سردبیر" : "نویسنده")</span><h1>میز کار نشریه</h1><p>محتوا، داوری و انتشار در مسیرهای جداگانه.</p></div></div>
 @if (TempData["Notice"] is string notice) { <p class="alert alert-warning" role="status">@notice</p> }
-<div class="actions mb-4">
-    <a class="btn btn-primary" asp-controller="Drafts" asp-action="Create">پیش‌نویس جدید</a>
-    <a class="btn btn-outline-secondary" asp-controller="Intake" asp-action="Index">مقالات ارسالی و داوری</a>
-    @if (Model.IsEditor)
-    {
-        <a class="btn btn-outline-secondary" asp-controller="Issues" asp-action="CreateIssue">شماره جدید</a>
-        <a class="btn btn-outline-secondary" asp-controller="ContactInbox" asp-action="Messages">
-            پیام‌های تماس
-            @if (ViewData["UnreadContacts"] is int unread && unread > 0)
-            {
-                <span class="badge text-bg-primary">@unread خوانده‌نشده</span>
-            }
-        </a>
-        <a class="btn btn-outline-secondary" asp-controller="Reports" asp-action="Index">گزارش وضعیت</a>
-        <a class="btn btn-outline-secondary" asp-controller="Authors" asp-action="Index">مدیریت نویسندگان و داورها</a>
-    }
-</div>
-<h2>محتوا</h2>
-<form asp-action="Index" method="get" class="editor-form mb-3">
+<section class="editorial-section" aria-labelledby="production-heading">
+    <div class="editorial-section-heading"><h2 id="production-heading">تولید محتوا</h2><p>پیش‌نویس‌ها و شماره‌های نشریه</p></div>
+    <div class="editorial-quick-grid">
+        <a asp-controller="Drafts" asp-action="Create"><strong>پیش‌نویس جدید</strong><span>ثبت خبر یا مطلب شماره</span></a>
+        @if (Model.IsEditor)
+        {
+            <a asp-controller="Issues" asp-action="CreateIssue"><strong>شماره جدید</strong><span>ساخت شماره و آماده‌سازی انتشار</span></a>
+        }
+    </div>
+</section>
+<section class="editorial-section" aria-labelledby="workflow-heading">
+    <div class="editorial-section-heading"><h2 id="workflow-heading">گردش کار</h2><p>مقالات ارسالی و بررسی‌ها</p></div>
+    <div class="editorial-quick-grid">
+        <a asp-controller="Intake" asp-action="Index"><strong>مقالات ارسالی و داوری</strong><span>پیگیری وضعیت و تصمیم‌های داوری</span></a>
+    </div>
+</section>
+@if (Model.IsEditor)
+{
+    <section class="editorial-section" aria-labelledby="management-heading">
+        <div class="editorial-section-heading"><h2 id="management-heading">مدیریت نشریه</h2><p>فقط در دسترس سردبیر</p></div>
+        <div class="editorial-quick-grid">
+            <a asp-controller="ContactInbox" asp-action="Messages"><strong>پیام‌های تماس</strong>@if (ViewData["UnreadContacts"] is int unread && unread > 0) { <span class="badge text-bg-primary">@unread خوانده‌نشده</span> } else { <span>صندوق و پاسخ‌ها</span> }</a>
+            <a asp-controller="Reports" asp-action="Index"><strong>گزارش وضعیت</strong><span>آمار محتوا، داوری و انتشار</span></a>
+            <a asp-controller="Authors" asp-action="Index"><strong>اعضای تیم</strong><span>نویسندگان و داورها</span></a>
+        </div>
+    </section>
+}
+<section class="editorial-section" aria-labelledby="desk-content-heading">
+<div class="editorial-section-heading"><h2 id="desk-content-heading">صف محتوای نشریه</h2><p>جستجو و پیگیری وضعیت مطالب</p></div>
+<form asp-action="Index" method="get" class="editor-form editorial-filter mb-3" role="search" aria-label="فیلتر صف محتوا">
     <label for="desk-query">جستجو در عنوان یا خلاصه</label>
     <input id="desk-query" name="q" type="search" class="form-control" value="@Model.Filter.Query" maxlength="160">
     <label for="status">وضعیت محتوا</label>
     <select name="status" id="status" class="form-select">
-        <option value="">همه وضعیت‌ها</option>
+        <option value="">کارهای فعال</option>
         @foreach (var status in Enum.GetValues<PublicationStatus>())
         {
             <option value="@status" selected="@(Model.Filter.Status == status)">@StatusLabel(status)</option>
@@ -60,13 +71,14 @@
         <a class="text-link" asp-action="Index">پاک کردن فیلترها</a>
     </div>
 </form>
-<p class="archive-count">@Model.Results.TotalItems مورد</p>
-@if (Model.Results.Items.Count == 0) { <p>محتوایی با این وضعیت پیدا نشد.</p> }
+<p class="archive-count">@Model.Results.TotalItems مورد در صف محتوا</p>
+@if (Model.Results.Items.Count == 0) { <p class="editorial-empty">محتوایی با این وضعیت پیدا نشد. فیلترها را تغییر دهید یا پیش‌نویس جدید ثبت کنید.</p> }
 @foreach (var item in Model.Results.Items)
 {
-    <article class="desk-row">
+    <article class="desk-row editorial-queue-item">
         <div>
-            <strong>@item.Title</strong>
+            <div class="editorial-item-kicker"><span>@(item.Kind == PublicationKind.News ? "خبر" : "مطلب شماره")</span><span class="editorial-status">@StatusLabel(item.Status)</span></div>
+            <h3>@item.Title</h3>
             @if (Model.IsEditor) { <p class="story-meta">مسئول مطلب: @item.AuthorName</p> }
             @if (item.Category is { } category) { <p class="story-meta">@category.Label()</p> }
             @if (item.PhotoAlt is { } alt)
@@ -74,7 +86,6 @@
                 <img class="editor-photo" src="@Url.Action("Photo", "Drafts", new { id = item.Id })" alt="@alt" loading="lazy">
             }
             @if (item.ReviewNote is { } note) { <p>نظر سردبیر: @note</p> }
-            <div>@(item.Kind == PublicationKind.News ? "خبر" : "مطلب") · @StatusLabel(item.Status)</div>
         </div>
         <div class="desk-actions">
         @if (Model.IsEditor && item.Kind == PublicationKind.News && item.Status is PublicationStatus.Published or PublicationStatus.Withdrawn)
@@ -121,18 +132,4 @@
         }
     </nav>
 }
-@if (Model.IsEditor)
-{
-    <h2 class="mt-4">شماره‌های منتشرنشده</h2>
-    @foreach (var issue in Model.Issues)
-    {
-        <div class="desk-row"><span>@issue.Number · @issue.Title</span>
-            @if (issue.ScheduledAt is { } at)
-            {
-                <time datetime="@at.ToString("O")">@at.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</time>
-            }
-            <a asp-controller="Issues" asp-action="Files" asp-route-id="@issue.Id">جلد و PDF</a>
-            <a asp-controller="Issues" asp-action="PreviewIssue" asp-route-id="@issue.Id">ترتیب مطالب و پیش‌نمایش</a>
-        </div>
-    }
-}
+</section>

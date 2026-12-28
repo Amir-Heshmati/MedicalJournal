@@ -1,0 +1,10 @@
+@model IReadOnlyList<MedicalJournal.Application.Publishing.Reading.IssueItem>
+@{ ViewData["Title"] = "شماره‌های نشریه"; }
+<div class="editorial-heading"><div><span class="editorial-eyebrow">تولید و انتشار / شماره‌ها</span><h1>شماره‌های منتشرنشده</h1><p>جلد، PDF و ترتیب مطالب شماره‌های در دست آماده‌سازی</p></div><a class="btn btn-primary" asp-action="CreateIssue">شماره جدید</a></div>
+@if (Model.Count == 0) { <p class="editorial-empty">شماره منتشرنشده‌ای وجود ندارد.</p> }
+@foreach (var issue in Model)
+{
+    <article class="desk-row editorial-queue-item"><div><h2>@issue.Number · @issue.Title</h2>
+        @if (issue.ScheduledAt is { } at) { <time datetime="@at.ToString("O")">@at.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</time> }
+    </div><div class="desk-actions"><a asp-action="Files" asp-route-id="@issue.Id">جلد و PDF</a><a asp-action="PreviewIssue" asp-route-id="@issue.Id">ترتیب مطالب و پیش‌نمایش</a></div></article>
+}
